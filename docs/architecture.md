@@ -127,6 +127,13 @@ public list is exempt) and scopes the request's database session to that user.
 - **E-mail applications** go through the server's SMTP account, so only the owner may send real ones.
 - **Tests:** `test_auth.py` covers the rules, every query style on every user table, and a sweep of all routes.
 
+### 11. AI Assistant and MCP server
+A LangGraph chat agent (`backend/services/agent/`) answers questions with 9 tools that reuse the app's own code and
+are scoped to the signed-in user. Tools that change data pause the graph (`interrupt()`) until the user approves.
+`backend/routes_chat.py` streams answers as Server-Sent Events to the Assistant page (`/assistant`), and
+`backend/mcp_server.py` exposes the same tools to MCP apps. Details, the chat API and the tool-selection eval are in
+[ASSISTANT.md](ASSISTANT.md) and [MCP.md](MCP.md).
+
 ## Known limitations
 - All users share the server's provider keys and quotas (JSearch budget, AI limits, SMTP). Use `SIGNUP_CODE` on a shared deployment.
 - No e-mail password reset: the server owner resets passwords with `python manage_users.py reset-password`.
