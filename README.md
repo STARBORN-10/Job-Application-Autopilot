@@ -30,6 +30,8 @@ The whole workflow runs **natively in the Python backend** (FastAPI + several jo
 - 👤 **Accounts and privacy:** everyone signs in and sees only their own jobs, resumes, settings, applications and Telegram alerts. The first account keeps any data that existed before. A profile page holds contact details, Telegram linking, password and account deletion.
 - 🗺️ **Workflow map:** `frontend/public/workflow.html` is an interactive, n8n-style map of the whole system (nodes, connections, sources, keys and where to set them, guided walkthrough). Open it from the sidebar ("Workflow map"), at `/workflow.html` on the running site, or by double-clicking the file.
 - 🗂️ **Application tracking:** To Apply through Offer/Rejected.
+- 💬 **AI Assistant (chat agent):** ask about your jobs in plain English ("top 5 Python jobs in Pune", "why is the second one lower?", "skip it"). A LangGraph agent calls the app's tools, streams its answer live, remembers the conversation, and shows an Approve / Cancel card before changing anything. It runs on free Groq / Gemini tiers. See [docs/ASSISTANT.md](docs/ASSISTANT.md).
+- 🔌 **MCP server:** the same tools work in Claude Desktop, VS Code, Cursor and other MCP apps (read-only by default; changes need a preview and a confirm). See [docs/MCP.md](docs/MCP.md).
 
 > Applying only happens after you approve a job, and e-mail applications are dry-run until you set `APPLY_DRY_RUN=false`. Logged-in automation on LinkedIn, Naukri or Internshala is deliberately not supported.
 
@@ -75,6 +77,7 @@ flowchart TD
 | Backend | Python, FastAPI |
 | Database | SQLite (local) / PostgreSQL (production), SQLAlchemy, Alembic migrations |
 | AI / LLM | Google Gemini (configurable model), Groq (OpenAI-compatible), optional OpenRouter |
+| AI agent | LangGraph (tool calling, human-in-the-loop approvals, SQLite memory), LangChain, Server-Sent Events, Model Context Protocol (MCP) |
 | Job Data | JSearch, Adzuna, Jooble, Greenhouse / Lever / Ashby boards, optional Internshala and JobSpy |
 | Notifications | Telegram Bot API |
 | API Communication | REST API, HTTP, JSON |
@@ -204,6 +207,7 @@ The tests are offline scripts (no live API calls; HTTP, Telegram and SMTP are mo
 ```bash
 python run_tests.py          # runs every test_*.py and prints a pass count per suite
 python test_pipeline.py      # or any single suite
+python eval_assistant.py     # live tool-selection eval for the Assistant (needs a Groq or Gemini key)
 ```
 
 ### 4. Run the Backend
@@ -292,6 +296,9 @@ The FastAPI backend provides REST endpoints for job management.
 | GET | `/api/sources/summary`, `/api/autofill/config` | Jobs per source; autofill mode and whether Playwright is installed |
 | POST | `/api/telegram/webhook` | Telegram updates (secret header required) |
 | POST | `/api/telegram/set-webhook` | Register the webhook with Telegram (admin key) |
+| POST | `/api/chat/messages` | Ask the Assistant; the answer streams back as Server-Sent Events |
+| POST | `/api/chat/conversations/{id}/approval` | Approve or cancel the action the Assistant proposed (admin key) |
+| GET / DELETE | `/api/chat/conversations`, `/api/chat/conversations/{id}`, `/api/chat/status` | Conversation list, history, forget; LLM status |
 
 `GET /api/jobs` also accepts `approval_status=pending|approved|skipped`. "Admin key" means the `X-Admin-Key` header, required only when `ADMIN_API_KEY` is set.
 
@@ -388,6 +395,8 @@ The React frontend can be run locally using Vite. To publish it, deploy it separ
 - [x] Tailored resume per job (facts verified against your resume, honest before/after score)
 - [x] Career-page form pre-fill (Greenhouse / Lever / Ashby) with Playwright; never submits by default
 - [x] Accounts: sign-in, profile and per-user data isolation
+- [x] AI Assistant: LangGraph chat agent with live streaming, approvals and memory; MCP server; tool-selection eval
+- [ ] Voice for the Assistant (speech-to-text and spoken replies)
 - [ ] Gmail tracking of replies, follow-up reminders
 - [ ] Salary filtering
 
