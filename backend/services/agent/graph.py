@@ -1,6 +1,6 @@
 """
 The assistant's brain: a LangGraph agent that answers questions about the user's job search with the tools in
-tools.py. Free to run: Groq (Llama 3.3 70B) first, Gemini as the fallback; both have free tiers.
+tools.py. Free to run: Groq (gpt-oss-120b) first, Gemini as the fallback; both have free tiers.
 
 How one message flows through the graph:
 
@@ -50,6 +50,8 @@ MAX_HISTORY_MESSAGES = 30       # older messages are kept in memory but not sent
 RECURSION_LIMIT = 16            # graph steps per message: stops an LLM that keeps calling tools in a loop
 MAX_MESSAGE_CHARS = 2000
 CONVERSATION_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+# Chosen with eval_assistant.py (Dec 2026: 29/30 on the tool-selection eval). Groq retired llama-3.3-70b-versatile.
+DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b"
 BUSY_REPLY = ("Sorry, the AI service is busy right now (free-tier limit reached). Please try again in a minute.")
 
 SYSTEM_PROMPT = """You are the Job Application Autopilot assistant. You help the user with their own job search by using the tools.
@@ -57,6 +59,7 @@ Today is {today}.
 
 Rules:
 - Use the tools for every fact about jobs, scores, applications or searches. Never invent jobs, ids, companies or scores.
+- Only state numbers, skills and reasons that appear in tool results. If a tool says something is missing (for example no score breakdown), say so plainly instead of guessing.
 - Fit scores are on a 0-10 scale. Convert percentages the user gives (70% means 7). You may show a score as a percentage too (8.4 = 84%).
 - Use search_jobs first to find job ids. Refer to a job as "#id Title at Company".
 - To approve or skip a job, tailor a resume or start a new search, call that tool directly. The app shows the user an Approve / Cancel card before anything happens, so do not ask for permission in text first. If the user declines, accept it and do not try again.
@@ -139,7 +142,7 @@ def build_chat_model():
     for name in configured_providers():
         if name == "groq":
             from langchain_groq import ChatGroq
-            models.append(ChatGroq(model=(os.getenv("AGENT_GROQ_MODEL") or "llama-3.3-70b-versatile").strip(),
+            models.append(ChatGroq(model=(os.getenv("AGENT_GROQ_MODEL") or DEFAULT_GROQ_MODEL).strip(),
                                    api_key=os.getenv("GROQ_API_KEY").strip(), temperature=0.2,
                                    max_retries=1, timeout=30))
         elif name == "gemini":
