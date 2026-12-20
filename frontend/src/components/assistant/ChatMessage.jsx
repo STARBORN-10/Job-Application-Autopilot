@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Bot, Check, CircleCheck, CircleX, Mic, ShieldCheck, TriangleExclamationPoint, X } from 'lucide-react';
+import { Bot, Check, CircleCheck, CircleX, Mic, ShieldCheck, TriangleAlert, X } from 'lucide-react';
 import { ScoreBadge } from '../Badges';
 import { ErrorState, Spinner } from '../Feedback';
 import RichText from './RichText';
@@ -27,7 +27,7 @@ const stepDetail = (args = {}) => {
 const STEP_ICON = {
   running: <Spinner size={13} label="Working" />,
   done: <CircleCheck size={15} className="text-success" aria-hidden="true" />,
-  failed: <TriangleExclamationPoint size={15} className="text-warning" aria-hidden="true" />,
+  failed: <TriangleAlert size={15} className="text-warning" aria-hidden="true" />,
   declined: <CircleX size={15} className="muted" aria-hidden="true" />,
 };
 
