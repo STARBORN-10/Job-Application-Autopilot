@@ -30,7 +30,7 @@ The whole workflow runs **natively in the Python backend** (FastAPI + several jo
 - 👤 **Accounts and privacy:** everyone signs in and sees only their own jobs, resumes, settings, applications and Telegram alerts. The first account keeps any data that existed before. A profile page holds contact details, Telegram linking, password and account deletion.
 - 🗺️ **Workflow map:** `frontend/public/workflow.html` is an interactive, n8n-style map of the whole system (nodes, connections, sources, keys and where to set them, guided walkthrough). Open it from the sidebar ("Workflow map"), at `/workflow.html` on the running site, or by double-clicking the file.
 - 🗂️ **Application tracking:** To Apply through Offer/Rejected.
-- 💬 **AI Assistant (chat agent):** ask about your jobs in plain English ("top 5 Python jobs in Pune", "why is the second one lower?", "skip it"). A LangGraph agent calls the app's tools, streams its answer live, remembers the conversation, and shows an Approve / Cancel card before changing anything. It runs on free Groq / Gemini tiers. See [docs/ASSISTANT.md](docs/ASSISTANT.md).
+- 💬 **AI Assistant (chat agent):** ask about your jobs in plain English ("top 5 Python jobs in Pune", "why is the second one lower?", "skip it"). A LangGraph agent calls the app's tools, streams its answer live, remembers the conversation, and shows an Approve / Cancel card before changing anything. **Text or voice:** tap the mic to talk (Whisper speech-to-text) and hear the answer in an Indian English voice; approvals can be confirmed by voice after the card is read back. It runs on free Groq / Gemini tiers. See [docs/ASSISTANT.md](docs/ASSISTANT.md).
 - 🔌 **MCP server:** the same tools work in Claude Desktop, VS Code, Cursor and other MCP apps (read-only by default; changes need a preview and a confirm). See [docs/MCP.md](docs/MCP.md).
 
 > Applying only happens after you approve a job, and e-mail applications are dry-run until you set `APPLY_DRY_RUN=false`. Logged-in automation on LinkedIn, Naukri or Internshala is deliberately not supported.
@@ -298,6 +298,7 @@ The FastAPI backend provides REST endpoints for job management.
 | POST | `/api/telegram/set-webhook` | Register the webhook with Telegram (admin key) |
 | POST | `/api/chat/messages` | Ask the Assistant; the answer streams back as Server-Sent Events |
 | POST | `/api/chat/conversations/{id}/approval` | Approve or cancel the action the Assistant proposed (admin key) |
+| POST | `/api/chat/transcribe` | Voice input: audio recording to text (Whisper on Groq) |
 | GET / DELETE | `/api/chat/conversations`, `/api/chat/conversations/{id}`, `/api/chat/status` | Conversation list, history, forget; LLM status |
 
 `GET /api/jobs` also accepts `approval_status=pending|approved|skipped`. "Admin key" means the `X-Admin-Key` header, required only when `ADMIN_API_KEY` is set.
@@ -396,7 +397,7 @@ The React frontend can be run locally using Vite. To publish it, deploy it separ
 - [x] Career-page form pre-fill (Greenhouse / Lever / Ashby) with Playwright; never submits by default
 - [x] Accounts: sign-in, profile and per-user data isolation
 - [x] AI Assistant: LangGraph chat agent with live streaming, approvals and memory; MCP server; tool-selection eval
-- [ ] Voice for the Assistant (speech-to-text and spoken replies)
+- [x] Voice for the Assistant (Whisper speech-to-text, spoken replies, voice approvals)
 - [ ] Gmail tracking of replies, follow-up reminders
 - [ ] Salary filtering
 

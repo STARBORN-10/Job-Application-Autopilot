@@ -10,7 +10,7 @@ You can reach it in three ways, and they all share one tool layer:
 |---|---|
 | Assistant page in the app | `/assistant` (`frontend/src/pages/Assistant.jsx`) |
 | Any MCP app (Claude Desktop, VS Code, Cursor...) | `backend/mcp_server.py`, see [MCP.md](MCP.md) |
-| Voice | planned: mic button and spoken replies |
+| Voice | the mic button on the Assistant page; replies are read aloud (see [Voice](#voice)) |
 
 ## How it fits together
 
@@ -61,6 +61,7 @@ React page  --POST /api/chat/messages-->  routes_chat.py  --stream-->  Server-Se
 |---|---|---|
 | GET | `/api/chat/status` | Is an LLM configured? Which providers? |
 | POST | `/api/chat/messages` | Send a message (`message`, `conversation_id`, `voice`) and get a stream of events back |
+| POST | `/api/chat/transcribe` | Voice input: an audio recording (`audio` file) becomes `{text}`; nothing is stored |
 | POST | `/api/chat/conversations/{id}/approval` | Answer the Approve / Cancel card (admin key if set) and get a stream back |
 | GET | `/api/chat/conversations` | Your recent conversations |
 | GET / DELETE | `/api/chat/conversations/{id}` | History and any waiting approval / forget a conversation |
@@ -84,6 +85,34 @@ answered gets `409`. Deleting your account also deletes your conversations.
 - **Safe formatting:** `components/assistant/RichText.jsx` formats replies (lists, bold, italic, `#12` job links) by
   building React elements, never raw HTML.
 
+## Voice
+
+Voice is free, and it reuses the text chat: speech is turned into a normal message, and the reply is read aloud.
+
+```
+mic (MediaRecorder, max 60 s) -> POST /api/chat/transcribe -> Whisper on Groq (whisper-large-v3-turbo) -> text
+text -> POST /api/chat/messages with voice=true -> short, plain spoken-style reply -> browser speechSynthesis
+```
+
+- **Speech to text:** `backend/services/agent/speech.py`.
+  - It sends the recording to Groq's Whisper with a short vocabulary hint (job words, tech names, Indian cities), so
+    those words are spelled right.
+  - It rejects silence, including Whisper's habit of hearing "Thank you." in background noise.
+  - It maps every service error to a clear message. Audio is never saved.
+- **Text to speech:** done in the browser (`frontend/src/components/assistant/useVoice.js`), so it costs nothing
+  and the reply never leaves the computer.
+  - By default it picks an Indian English voice: in Microsoft Edge the natural Neerja or Prabhat, on Windows Heera
+    or Ravi. You can choose another voice under the chat box.
+  - Long answers are read sentence by sentence, because Chrome stops a single long utterance after about 15 seconds.
+- **Voice approvals:** when a spoken request needs approval, the card is **read back** first ("I need your approval
+  to skip job 7, Python Developer at Zoho. Say confirm or cancel, or tap a button.").
+  - Only clear, short answers count: "confirm", "yes, approve it", "go ahead"; or "cancel", "no", "don't do it".
+  - A plain "yes" is not enough, because speech recognition mishears short words.
+  - Anything else is treated as a new message, which cancels the card, as typing does.
+  - The rules are in `frontend/src/components/assistant/voice.js`.
+- **Limits:** 12 transcriptions per minute per user (`ASSISTANT_MAX_TRANSCRIPTIONS_PER_MINUTE`) and 5 MB per
+  recording (`ASSISTANT_MAX_AUDIO_MB`). The microphone only works on https or localhost.
+
 ## Quality: tests and the eval set
 
 | What | Command (from `backend/`) | Network |
@@ -91,6 +120,7 @@ answered gets `409`. Deleting your account also deletes your conversations.
 | Tool layer | `python test_agent_tools.py` | offline |
 | Agent graph with a scripted fake LLM | `python test_agent.py` | offline |
 | Chat API and SSE | `python test_chat_api.py` | offline |
+| Voice input (speech to text, endpoint, errors) | `python test_voice.py` | offline |
 | MCP server through an in-memory MCP client | `python test_mcp_server.py` | offline |
 | Eval scoring rules and case file | `python test_eval_assistant.py` | offline |
 | **Tool-selection eval with the real LLM** | `python eval_assistant.py` | needs a Groq or Gemini key |
@@ -161,6 +191,9 @@ whenever it hits the limit.
 | `AGENT_GROQ_MODEL` / `AGENT_GEMINI_MODEL` | `openai/gpt-oss-120b` / the app's Gemini model | Model names |
 | `AGENT_MEMORY_DB` | `backend/data/agent_memory.sqlite` | Where conversations are saved |
 | `ASSISTANT_MAX_TURNS_PER_MINUTE` | `15` | Rate limit per user |
+| `AGENT_STT_MODEL` | `whisper-large-v3-turbo` | Speech-to-text model on Groq |
+| `AGENT_STT_LANGUAGE` | `en` | Language Whisper writes; empty = detect it |
+| `ASSISTANT_MAX_TRANSCRIPTIONS_PER_MINUTE` / `ASSISTANT_MAX_AUDIO_MB` | `12` / `5` | Voice input limits |
 
 ## Limitations
 - Free tiers have per-minute limits. When both providers are busy, the Assistant says so and asks you to try again.
