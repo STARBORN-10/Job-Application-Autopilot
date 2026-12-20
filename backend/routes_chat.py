@@ -18,6 +18,7 @@ GET  /api/chat/conversations                    the user's conversations, newest
 GET  /api/chat/conversations/{id}               messages and any waiting approval
 DELETE /api/chat/conversations/{id}             forget a conversation
 GET  /api/chat/status                           is the assistant available, which providers, which tools
+POST /api/chat/transcribe                       voice input: an audio recording -> its text (Whisper on Groq)
 
 The app-wide sign-in check (auth.authenticate) runs first, so every endpoint knows the user, and everything here is
 scoped to that user: their conversations, their memory threads, and tools that only see their jobs.
@@ -31,7 +32,7 @@ import time
 import uuid
 from typing import Iterator, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
@@ -40,7 +41,7 @@ import auth
 import tenancy
 from database import get_db
 from security import require_admin
-from services.agent import conversations
+from services.agent import conversations, speech
 from services.agent import graph as agent_graph
 from services.agent.graph import AgentUnavailable, ConversationError
 from services.agent.tools import list_tools
@@ -95,6 +96,7 @@ class RateLimiter:
 
 
 rate_limiter = RateLimiter("ASSISTANT_MAX_TURNS_PER_MINUTE", 15)
+transcribe_limiter = RateLimiter("ASSISTANT_MAX_TRANSCRIPTIONS_PER_MINUTE", 12)
 
 
 # ---------------------------------------------------------------------------
@@ -154,8 +156,24 @@ def chat_status():
         "providers": providers,
         "message": None if providers else "Set GROQ_API_KEY or GEMINI_API_KEY in backend/.env (both have free tiers).",
         "max_turns_per_minute": rate_limiter.limit(),
+        "voice_input": speech.available(),
+        "max_audio_mb": round(speech.max_audio_bytes() / (1024 * 1024), 1),
         "tools": [{"name": t.name, "needs_approval": t.needs_approval} for t in list_tools()],
     }
+
+
+@router.post("/transcribe")
+def transcribe_audio(audio: UploadFile = File(..., description="A short voice recording (webm, ogg, mp4, wav...)")):
+    """Voice input: returns {"text"} for the page to send as a normal (voice) message. Nothing is stored."""
+    limit = speech.max_audio_bytes()
+    data = audio.file.read(limit + 1)
+    if len(data) > limit:
+        raise HTTPException(status_code=413, detail=f"The recording is too long (limit {limit // (1024 * 1024)} MB).")
+    transcribe_limiter.check()
+    try:
+        return speech.transcribe(data, audio.filename or "voice.webm", audio.content_type)
+    except speech.SpeechError as exc:
+        raise HTTPException(status_code=exc.status, detail=str(exc))
 
 
 @router.post("/messages")
