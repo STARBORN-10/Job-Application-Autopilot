@@ -32,6 +32,7 @@ import os
 import re
 import sqlite3
 import threading
+import time
 from pathlib import Path
 from typing import Any, Iterator, Optional
 
@@ -312,6 +313,7 @@ class Assistant:
         self.recursion_limit = recursion_limit
         self._graph = None
         self._lock = threading.Lock()
+        self._busy: dict[str, float] = {}
 
     @property
     def graph(self):
@@ -351,61 +353,100 @@ class Assistant:
 
     def stream(self, user_id: Optional[int], conversation_id: str, message: Optional[str] = None,
                resume: Any = None, voice: bool = False) -> Iterator[dict]:
+        """
+        Check the request right away (raises ConversationError / AgentUnavailable before anything is streamed,
+        so the API can answer with a normal error), then return an iterator of events.
+        """
         config = self._config(user_id, conversation_id, voice)
-        pending = self.pending_approval(user_id, conversation_id)
+        key = config["configurable"]["thread_id"]
         if message is not None:
             message = (message or "").strip()
             if not message:
                 raise ConversationError("Please type a message.")
             if len(message) > MAX_MESSAGE_CHARS:
                 raise ConversationError(f"Please keep messages under {MAX_MESSAGE_CHARS} characters.")
-            if pending:
-                # The user typed instead of answering the card: treat the waiting action(s) as declined first.
-                for _ in self.graph.stream(Command(resume={"approved": False}), config, stream_mode="updates"):
-                    pass
-            graph_input: Any = {"messages": [HumanMessage(message)]}
-        else:
-            if not pending:
-                raise ConversationError("There is no action waiting for approval in this conversation.")
-            graph_input = Command(resume=resume)
-
+        pending = self.pending_approval(user_id, conversation_id)
+        if message is None and not pending:
+            raise ConversationError("There is no action waiting for approval in this conversation.")
+        self._claim(key)
         try:
-            for mode, chunk in self.graph.stream(graph_input, config, stream_mode=["messages", "updates"]):
-                if mode == "messages":
-                    piece, meta = chunk
-                    if isinstance(piece, AIMessageChunk) and meta.get("langgraph_node") == "agent":
-                        text = _text(piece.content)
-                        if text:
-                            yield {"type": "token", "text": text}
-                    continue
-                for node, update in chunk.items():
-                    if node == "__interrupt__":
-                        for item in update:
-                            value = getattr(item, "value", None)
-                            if isinstance(value, dict) and value.get("type") == "approval_required":
-                                yield {"type": "approval_required", "actions": value["actions"]}
-                    elif node == "agent" and update:
-                        for msg in update.get("messages", []):
-                            for call in getattr(msg, "tool_calls", None) or []:
-                                yield {"type": "tool_call", "id": call["id"], "name": call["name"], "args": call["args"]}
-                    elif node == "tools" and update:
-                        for msg in update.get("messages", []):
-                            try:
-                                result = json.loads(msg.content)
-                            except (TypeError, ValueError):
-                                result = {"raw": _text(msg.content)}
-                            yield {"type": "tool_result", "id": msg.tool_call_id, "name": msg.name,
-                                   "ok": not (isinstance(result, dict) and ("error" in result or result.get("declined"))),
-                                   "result": result}
-        except GraphRecursionError:
-            yield {"type": "error", "message": "That took too many steps, so I stopped. Please ask in a simpler way."}
-            return
+            if message is not None:
+                if pending:
+                    # The user typed instead of answering the card: treat the waiting action(s) as declined first.
+                    for _ in self.graph.stream(Command(resume={"approved": False}), config, stream_mode="updates"):
+                        pass
+                graph_input: Any = {"messages": [HumanMessage(message)]}
+            else:
+                graph_input = Command(resume=resume)
+        except BaseException:
+            self._release(key)
+            raise
+        return self._events(graph_input, config, user_id, conversation_id, key)
 
-        snapshot = self.graph.get_state(config)
-        waiting = self.pending_approval(user_id, conversation_id)
-        last = next((m for m in reversed((snapshot.values or {}).get("messages", [])) if isinstance(m, AIMessage)), None)
-        reply = _text(last.content) if last is not None and not waiting else ""
-        yield {"type": "done", "reply": reply, "pending_approval": waiting}
+    # One turn at a time per conversation (a double click must not run two turns on the same memory). A claim
+    # older than BUSY_SECONDS is treated as stale, so a dropped connection cannot block the conversation forever.
+    BUSY_SECONDS = 180
+
+    def _claim(self, key: str) -> None:
+        now = time.monotonic()
+        with self._lock:
+            started = self._busy.get(key)
+            if started is not None and now - started < self.BUSY_SECONDS:
+                raise ConversationError("I'm still answering your previous message. Please wait a moment.")
+            self._busy[key] = now
+
+    def _release(self, key: str) -> None:
+        with self._lock:
+            self._busy.pop(key, None)
+
+    def _events(self, graph_input: Any, config: dict, user_id: Optional[int], conversation_id: str,
+                key: str) -> Iterator[dict]:
+        try:
+            try:
+                for mode, chunk in self.graph.stream(graph_input, config, stream_mode=["messages", "updates"]):
+                    if mode == "messages":
+                        piece, meta = chunk
+                        if isinstance(piece, AIMessageChunk) and meta.get("langgraph_node") == "agent":
+                            text = _text(piece.content)
+                            if text:
+                                yield {"type": "token", "text": text}
+                        continue
+                    for node, update in chunk.items():
+                        if node == "__interrupt__":
+                            for item in update:
+                                value = getattr(item, "value", None)
+                                if isinstance(value, dict) and value.get("type") == "approval_required":
+                                    yield {"type": "approval_required", "actions": value["actions"]}
+                        elif node == "agent" and update:
+                            for msg in update.get("messages", []):
+                                for call in getattr(msg, "tool_calls", None) or []:
+                                    yield {"type": "tool_call", "id": call["id"], "name": call["name"],
+                                           "args": call["args"]}
+                        elif node == "tools" and update:
+                            for msg in update.get("messages", []):
+                                try:
+                                    result = json.loads(msg.content)
+                                except (TypeError, ValueError):
+                                    result = {"raw": _text(msg.content)}
+                                yield {"type": "tool_result", "id": msg.tool_call_id, "name": msg.name,
+                                       "ok": not (isinstance(result, dict) and ("error" in result or result.get("declined"))),
+                                       "result": result}
+            except GraphRecursionError:
+                yield {"type": "error", "message": "That took too many steps, so I stopped. Please ask in a simpler way."}
+                return
+
+            snapshot = self.graph.get_state(config)
+            waiting = self.pending_approval(user_id, conversation_id)
+            last = next((m for m in reversed((snapshot.values or {}).get("messages", []))
+                         if isinstance(m, AIMessage)), None)
+            reply = _text(last.content) if last is not None and not waiting else ""
+            yield {"type": "done", "reply": reply, "pending_approval": waiting}
+        finally:
+            self._release(key)
+
+    def delete(self, user_id: Optional[int], conversation_id: str) -> None:
+        """Forget a conversation (its whole saved memory)."""
+        self.graph.checkpointer.delete_thread(thread_key(user_id, conversation_id))
 
     def run(self, user_id: Optional[int], conversation_id: str, message: Optional[str] = None,
             resume: Any = None, voice: bool = False) -> dict:
