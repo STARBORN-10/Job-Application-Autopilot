@@ -114,6 +114,7 @@ def run():
     check(e["missing_skills"] == ["kubernetes"] and e["nice_to_have_missing"] == ["go"], "Missing skills listed")
     e = run_tool("explain_score", {"job_id": j2.id}, ctx)
     check(e["parts"] is None and "no score breakdown" in e["explanation"], "Old job without breakdown handled")
+    check("do not invent" in e["note"], "...with a note telling the LLM not to invent a breakdown")
 
     check.section("4. get_pipeline_stats and list_applications")
     s = run_tool("get_pipeline_stats", {}, ctx)

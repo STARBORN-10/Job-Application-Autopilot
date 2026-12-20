@@ -190,7 +190,10 @@ def explain_score(ctx: ToolContext, args: JobIdArgs) -> dict:
     breakdown = _loads(job.score_breakdown, None)
     if not isinstance(breakdown, dict) or not isinstance(breakdown.get("parts"), dict):
         return {"job": _job_brief(job), "score": job.score, "score_scale": "0-10", "parts": None,
-                "explanation": job.match_reason or "This job has no score breakdown (it was scored by an older version)."}
+                "explanation": job.match_reason or "This job has no score breakdown (it was scored by an older version).",
+                # Without this the LLM tends to invent a plausible points-per-part breakdown.
+                "note": "No per-part breakdown is saved for this job. Give only the explanation above; do not invent "
+                        "points, parts or skills. Re-running the job search re-scores it with a full breakdown."}
     parts = []
     for name, part in breakdown["parts"].items():
         weight = part.get("weight") or 0
