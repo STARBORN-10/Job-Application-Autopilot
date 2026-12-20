@@ -2,7 +2,7 @@ fastapi==0.115.6
 uvicorn==0.24.0.post1
 sqlalchemy==2.0.36
 pydantic==2.12.5
-pydantic-settings==2.1.0
+pydantic-settings==2.16.4
 python-multipart==0.0.32
 PyPDF2==3.0.1
 python-dotenv==1.2.3
@@ -21,3 +21,5 @@ langgraph-checkpoint-sqlite==3.2.0
 langchain-core==1.9.5
 langchain-groq==1.2.1
 langchain-google-genai==4.6.0
+# MCP server (mcp_server.py): exposes the same tools to Claude Desktop, VS Code, Cursor...
+mcp==1.12.4
