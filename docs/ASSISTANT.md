@@ -11,6 +11,7 @@ You can reach it in three ways, and they all share one tool layer:
 | Assistant page in the app | `/assistant` (`frontend/src/pages/Assistant.jsx`) |
 | Any MCP app (Claude Desktop, VS Code, Cursor...) | `backend/mcp_server.py`, see [MCP.md](MCP.md) |
 | Voice | the mic button on the Assistant page; replies are read aloud (see [Voice](#voice)) |
+| Telegram (text and voice notes) | message the app's bot from a linked chat (see [Telegram](#telegram)) |
 
 ## How it fits together
 
@@ -113,6 +114,22 @@ text -> POST /api/chat/messages with voice=true -> short, plain spoken-style rep
 - **Limits:** 12 transcriptions per minute per user (`ASSISTANT_MAX_TRANSCRIPTIONS_PER_MINUTE`) and 5 MB per
   recording (`ASSISTANT_MAX_AUDIO_MB`). The microphone only works on https or localhost.
 
+## Telegram
+
+Once you link your chat (Profile, Connect Telegram), the bot does two things: it sends job alerts, and it answers
+messages using the same Assistant (`backend/services/agent/telegram_chat.py`).
+
+- **Text:** ask anything you would ask on the website. Each chat is one ongoing conversation, so follow-ups work.
+  It also appears in the website's chat list as "Telegram: ...". `/new` starts over and `/help` explains what to ask.
+- **Voice notes:** the bot downloads the note (`getFile`) and transcribes it with Whisper. It replies with
+  `🎤 "what it heard"`, so you can spot a mistake, then answers in short voice-mode text. Notes longer than 60
+  seconds are refused.
+- **Approvals:** a changing action arrives as a card with **Approve / Cancel** buttons. You can also reply
+  "confirm" or "cancel", typed or spoken, and the same strict word rules apply as on the website. After a tap, the
+  buttons are replaced by the outcome. A tap on an old card does nothing.
+- **Limits and safety:** the website's per-user limits apply. Messages from chats that aren't linked are ignored,
+  and every tool only sees the linked account's jobs.
+
 ## Quality: tests and the eval set
 
 | What | Command (from `backend/`) | Network |
@@ -121,6 +138,7 @@ text -> POST /api/chat/messages with voice=true -> short, plain spoken-style rep
 | Agent graph with a scripted fake LLM | `python test_agent.py` | offline |
 | Chat API and SSE | `python test_chat_api.py` | offline |
 | Voice input (speech to text, endpoint, errors) | `python test_voice.py` | offline |
+| Assistant in Telegram (text, voice notes, cards) | `python test_telegram_chat.py` | offline |
 | MCP server through an in-memory MCP client | `python test_mcp_server.py` | offline |
 | Eval scoring rules and case file | `python test_eval_assistant.py` | offline |
 | **Tool-selection eval with the real LLM** | `python eval_assistant.py` | needs a Groq or Gemini key |
