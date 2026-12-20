@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Bot, Check, CircleCheck, CircleX, ShieldCheck, TriangleExclamationPoint, X } from 'lucide-react';
+import { Bot, Check, CircleCheck, CircleX, Mic, ShieldCheck, TriangleExclamationPoint, X } from 'lucide-react';
 import { ScoreBadge } from '../Badges';
 import { ErrorState, Spinner } from '../Feedback';
 import RichText from './RichText';
@@ -95,7 +95,13 @@ const TypingDots = () => (
 
 const ChatMessage = ({ message, onAnswer, busy }) => {
   if (message.role === 'user') {
-    return <div className="msg msg-user"><div className="bubble">{message.text}</div></div>;
+    return (
+      <div className="msg msg-user">
+        <div className="bubble">
+          {message.voice && <Mic size={13} className="bubble-voice" aria-label="Spoken" />}{message.text}
+        </div>
+      </div>
+    );
   }
   const { text, steps = [], jobs, approval, streaming, error } = message;
   const waiting = streaming && !text && !approval;

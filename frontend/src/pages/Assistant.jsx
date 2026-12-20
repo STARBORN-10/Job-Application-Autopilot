@@ -1,16 +1,24 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { formatDistanceToNow } from 'date-fns';
-import { Bot, MessageSquarePlus, MessagesSquare, SendHorizontal, Sparkles, Trash } from 'lucide-react';
+import {
+  Bot, MessageSquarePlus, MessagesSquare, Mic, SendHorizontal, Sparkles, Square, Trash, Volume2, VolumeX, X,
+} from 'lucide-react';
 import {
   answerChatApproval, deleteConversation, fetchChatStatus, fetchConversation, fetchConversations, sendChatMessage,
+  transcribeAudio,
 } from '../api';
 import { useToast } from '../context/contexts';
 import { ErrorState, Spinner } from '../components/Feedback';
 import ChatMessage from '../components/assistant/ChatMessage';
+import { useRecorder, useSpeaker } from '../components/assistant/useVoice';
+import { approvalSpeech, parseVoiceAnswer, voiceLabel } from '../components/assistant/voice';
 
 // Assistant page: chat with the AI about your job search. The answer streams in live (see sendChatMessage):
 // each event from the server updates the last assistant message - tool steps, text, job results, approval card.
+// Voice: the mic records a message, the server turns it into text (Whisper), and it is sent as a voice message;
+// the reply (short, spoken style) is read aloud by the browser. A waiting card can be answered by saying
+// "confirm" or "cancel" - the card is read out first, and only these clear words count.
 
 const SUGGESTIONS = [
   'Show my top 5 jobs',
@@ -28,6 +36,8 @@ const ago = (iso) => {
 };
 
 // Server history ({role, content}[] + a waiting approval) -> the page's message objects.
+const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+
 const fromHistory = (data) => {
   const messages = (data.messages || []).map((m) => ({ id: localId(), role: m.role, text: m.content, steps: [] }));
   if (data.pending_approval) {
@@ -51,6 +61,8 @@ const Assistant = () => {
   const endRef = useRef(null);
   const inputRef = useRef(null);
   const createdHere = useRef(null);   // id of the conversation this page just started (its messages are already shown)
+  const [transcribing, setTranscribing] = useState(false);
+  const speaker = useSpeaker();
 
   const refreshConversations = useCallback(() => {
     fetchConversations().then(setConversations).catch(() => { /* the list is a convenience; the chat still works */ });
@@ -84,7 +96,7 @@ const Assistant = () => {
   const update = (id, change) => setMessages((ms) => ms.map((m) => (m.id === id ? change(m) : m)));
 
   // One streamed event -> one small change to the assistant message being written.
-  const onEvent = (id) => (e) => {
+  const onEvent = (id, voice) => (e) => {
     switch (e.type) {
       case 'conversation':
         if (e.new) {
@@ -120,6 +132,8 @@ const Assistant = () => {
           text: e.reply || m.text,
           approval: e.pending_approval ? { actions: e.pending_approval, answer: null } : m.approval,
         }));
+        // Voice turn: read the answer aloud, or read the card back so nothing is approved unheard.
+        if (voice) speaker.speak(e.pending_approval ? approvalSpeech(e.pending_approval) : e.reply);
         break;
       case 'error':
         update(id, (m) => ({ ...m, streaming: false, error: e.message }));
@@ -129,13 +143,13 @@ const Assistant = () => {
   };
 
   // Add an empty assistant message, stream the answer into it, and report whether it worked.
-  const runTurn = async (start) => {
+  const runTurn = async (start, { voice = false } = {}) => {
     const id = localId();
-    setMessages((ms) => [...ms, { id, role: 'assistant', text: '', steps: [], streaming: true }]);
+    setMessages((ms) => [...ms, { id, role: 'assistant', text: '', steps: [], streaming: true, voice }]);
     setBusy(true);
     let ok = true;
     try {
-      await start(onEvent(id));
+      await start(onEvent(id, voice));
     } catch (err) {
       ok = false;
       update(id, (m) => ({ ...m, error: err.message }));
@@ -148,23 +162,51 @@ const Assistant = () => {
     return ok;
   };
 
-  const send = async (raw) => {
+  const send = async (raw, { voice = false } = {}) => {
     const text = (raw ?? input).trim();
     if (!text || busy) return;
-    setInput('');
+    speaker.stopSpeaking();
+    if (!voice) setInput('');
     if (inputRef.current) inputRef.current.style.height = '';
     // A card still waiting is cancelled by a new message (the server does the same).
     setMessages((ms) => [
       ...ms.map((m) => (m.approval && !m.approval.answer ? { ...m, approval: { ...m.approval, answer: 'superseded' } } : m)),
-      { id: localId(), role: 'user', text },
+      { id: localId(), role: 'user', text, voice },
     ]);
-    await runTurn((handler) => sendChatMessage({ message: text, conversationId }, handler));
+    await runTurn((handler) => sendChatMessage({ message: text, conversationId, voice }, handler), { voice });
   };
 
-  const answer = async (messageId, approved) => {
+  const answer = async (messageId, approved, { voice = false } = {}) => {
+    speaker.stopSpeaking();
     update(messageId, (m) => ({ ...m, approval: { ...m.approval, answer: approved ? 'approved' : 'cancelled' } }));
-    const ok = await runTurn((handler) => answerChatApproval(conversationId, { approved }, handler));
+    const ok = await runTurn((handler) => answerChatApproval(conversationId, { approved }, handler, { voice }), { voice });
     if (!ok) update(messageId, (m) => ({ ...m, approval: { ...m.approval, answer: null } }));   // let the user try again
+  };
+
+  // A finished recording -> text -> either the answer to a waiting card ("confirm" / "cancel") or a new message.
+  const onRecorded = async (blob, filename) => {
+    setTranscribing(true);
+    try {
+      const { text } = await transcribeAudio(blob, filename);
+      const waiting = [...messages].reverse().find((m) => m.approval && !m.approval.answer);
+      const decision = waiting ? parseVoiceAnswer(text) : null;
+      if (decision) {
+        setMessages((ms) => [...ms, { id: localId(), role: 'user', text, voice: true }]);
+        await answer(waiting.id, decision === 'approve', { voice: true });
+      } else {
+        await send(text, { voice: true });
+      }
+    } catch (err) {
+      recorder.setError(err.message);
+    } finally {
+      setTranscribing(false);
+    }
+  };
+  const recorder = useRecorder(onRecorded);
+
+  const startRecording = () => {
+    speaker.stopSpeaking();
+    recorder.start();
   };
 
   const newChat = () => {
@@ -205,6 +247,10 @@ const Assistant = () => {
   };
 
   const unavailable = status && !status.available;
+  const recording = recorder.state !== 'idle';
+  const voiceReady = !!status?.voice_input && recorder.supported;
+  const micTitle = !recorder.supported ? 'Voice input needs a browser with microphone support on https or localhost'
+    : status && !status.voice_input ? 'Voice input needs GROQ_API_KEY on the server' : 'Talk instead of typing';
 
   return (
     <div className="assistant-page">
@@ -275,19 +321,68 @@ const Assistant = () => {
               className="form-control"
               rows={1}
               value={input}
-              placeholder={unavailable ? 'The assistant is not available' : 'Ask about your jobs...'}
+              placeholder={unavailable ? 'The assistant is not available'
+                : recording ? 'Listening... tap stop when you are done' : transcribing ? 'Turning your voice into text...'
+                  : 'Ask about your jobs...'}
               onChange={(e) => setInput(e.target.value)}
               onInput={grow}
               onKeyDown={onKeyDown}
               maxLength={2000}
-              disabled={unavailable}
+              disabled={unavailable || recording || transcribing}
               aria-label="Message"
             />
-            <button type="submit" className="btn btn-primary" disabled={busy || !input.trim() || unavailable} aria-label="Send">
+            {recording ? (
+              <>
+                <span className="rec-timer" aria-live="polite"><span className="rec-dot" /> {mmss(recorder.seconds)}</span>
+                <button type="button" className="btn btn-outline" onClick={recorder.cancel} aria-label="Cancel recording"
+                  title="Cancel">
+                  <X size={18} />
+                </button>
+                <button type="button" className="btn btn-danger mic-btn" onClick={recorder.stop}
+                  aria-label="Stop and send" title="Stop and send" disabled={recorder.state === 'starting'}>
+                  <Square size={16} fill="currentColor" />
+                </button>
+              </>
+            ) : (
+              <button type="button" className="btn btn-outline mic-btn" onClick={startRecording}
+                disabled={busy || unavailable || transcribing || !voiceReady} aria-label="Speak a message" title={micTitle}>
+                {transcribing ? <Spinner size={16} label="Transcribing" /> : <Mic size={18} />}
+              </button>
+            )}
+            <button type="submit" className="btn btn-primary" disabled={busy || !input.trim() || unavailable || recording}
+              aria-label="Send">
               {busy ? <Spinner size={16} label="Answering" /> : <SendHorizontal size={18} />}
             </button>
           </form>
-          <p className="chat-hint small muted">Enter to send · Shift+Enter for a new line</p>
+          {recorder.error && (
+            <div className="chat-voice-error small" role="alert">
+              <span>{recorder.error}</span>
+              <button type="button" className="icon-btn" onClick={() => recorder.setError(null)} aria-label="Dismiss">
+                <X size={14} />
+              </button>
+            </div>
+          )}
+          <div className="chat-hint small muted">
+            <span>Enter to send · Shift+Enter for a new line{voiceReady ? ' · tap the mic to talk' : ''}</span>
+            {speaker.supported && (
+              <span className="chat-voice-controls">
+                {speaker.speaking && (
+                  <button type="button" className="link-btn" onClick={speaker.stopSpeaking}>Stop speaking</button>
+                )}
+                <button type="button" className="icon-btn" onClick={speaker.toggle} aria-pressed={speaker.enabled}
+                  title={speaker.enabled ? 'Voice replies on: answers to spoken messages are read aloud' : 'Voice replies off'}
+                  aria-label={speaker.enabled ? 'Turn voice replies off' : 'Turn voice replies on'}>
+                  {speaker.enabled ? <Volume2 size={16} /> : <VolumeX size={16} />}
+                </button>
+                {speaker.enabled && speaker.voices.length > 0 && (
+                  <select className="voice-select" value={speaker.voice?.name || ''} aria-label="Reply voice"
+                    onChange={(e) => speaker.chooseVoice(e.target.value)}>
+                    {speaker.voices.map((v) => <option key={v.name} value={v.name}>{voiceLabel(v)}</option>)}
+                  </select>
+                )}
+              </span>
+            )}
+          </div>
         </section>
       </div>
     </div>
