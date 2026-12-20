@@ -338,3 +338,12 @@ export const sendChatMessage = ({ message, conversationId, voice = false }, onEv
 // Answer an Approve / Cancel card: { approved: true|false } or { decisions: { actionId: true|false } }.
 export const answerChatApproval = (conversationId, answer, onEvent, { voice = false } = {}) =>
   streamChat(`/chat/conversations/${encodeURIComponent(conversationId)}/approval`, { ...answer, voice }, onEvent, { admin: true });
+
+// Voice input: a recorded audio Blob -> { text } (Whisper on Groq). The audio is not stored.
+export const transcribeAudio = async (blob, filename = 'voice.webm') => {
+  const form = new FormData();
+  form.append('audio', blob, filename);
+  const response = await apiFetch(apiUrl('/chat/transcribe'), { method: 'POST', body: form }, 60000);
+  if (!response.ok) throw await errorFromResponse(response, 'Could not understand the recording.');
+  return response.json();
+};
