@@ -9,7 +9,6 @@ import os
 import sys
 import tempfile
 from pathlib import Path
-from typing import Any, Callable
 
 sys.path.insert(0, str(Path(__file__).parent))
 
@@ -18,11 +17,8 @@ from testing_utils import Checker, use_temp_database
 use_temp_database()
 os.environ["AUTO_TAILOR_ON_APPROVE"] = "false"
 
-from langchain_core.language_models.chat_models import BaseChatModel
-from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
-from langchain_core.outputs import ChatGeneration, ChatResult
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from langgraph.checkpoint.memory import InMemorySaver
-from pydantic import Field
 from sqlalchemy.orm import sessionmaker
 
 import crud, models, schemas, tenancy
@@ -30,52 +26,10 @@ import db_migrations
 from database import engine
 from services.agent import graph as agent_graph
 from services.agent.graph import Assistant, ConversationError, AgentUnavailable
+from agent_test_utils import ScriptedModel, answer_from, call, calls, tool_result
 
 db_migrations.upgrade_database(engine)
 Session = sessionmaker(bind=engine)
-
-
-class ScriptedModel(BaseChatModel):
-    """Fake chat model: each call takes the next step of the script (an AIMessage, or a function of the messages)."""
-    script: list = Field(default_factory=list)
-    calls: list = Field(default_factory=list)
-    bound: Any = None
-
-    @property
-    def _llm_type(self) -> str:
-        return "scripted"
-
-    def bind_tools(self, tools, **kwargs):
-        self.bound = tools
-        return self
-
-    def _generate(self, messages, stop=None, run_manager=None, **kwargs) -> ChatResult:
-        self.calls.append(list(messages))
-        if not self.script:
-            raise AssertionError("The scripted model was called more times than expected")
-        step = self.script.pop(0)
-        message = step(messages) if callable(step) else step
-        if isinstance(message, Exception):
-            raise message
-        return ChatResult(generations=[ChatGeneration(message=message)])
-
-
-def call(name: str, args: dict, call_id: str) -> AIMessage:
-    return AIMessage(content="", tool_calls=[{"name": name, "args": args, "id": call_id, "type": "tool_call"}])
-
-
-def calls(*items) -> AIMessage:
-    return AIMessage(content="", tool_calls=[{"name": n, "args": a, "id": i, "type": "tool_call"} for n, a, i in items])
-
-
-def tool_result(messages, call_id: str) -> dict:
-    msg = next(m for m in messages if isinstance(m, ToolMessage) and m.tool_call_id == call_id)
-    return json.loads(msg.content)
-
-
-def answer_from(call_id: str, render: Callable[[dict], str]):
-    """A script step that answers using the tool result the graph fed back (proves the result reached the LLM)."""
-    return lambda messages: AIMessage(content=render(tool_result(messages, call_id)))
 
 
 def add_job(db, title, company, score, location="Pune"):
