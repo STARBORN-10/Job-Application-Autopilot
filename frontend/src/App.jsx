@@ -14,6 +14,7 @@ import Settings from './pages/Settings';
 import ResumeManager from './pages/ResumeManager';
 import Applications from './pages/Applications';
 import Profile from './pages/Profile';
+import Assistant from './pages/Assistant';
 import './index.css';
 
 const NotFound = () => (
@@ -35,6 +36,7 @@ function App() {
               <BackendBanner />
               <Routes>
                 <Route path="/" element={<Dashboard />} />
+                <Route path="/assistant" element={<Assistant />} />
                 <Route path="/jobs" element={<JobListings />} />
                 <Route path="/jobs/:id" element={<JobDetails />} />
                 <Route path="/tracker" element={<Tracker />} />

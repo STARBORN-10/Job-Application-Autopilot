@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
-import { LayoutDashboard, Briefcase, ListTodo, Settings, Send, FileText, BarChart3, Inbox, Menu, X, Workflow, UserCircle, LogOut } from 'lucide-react';
+import { LayoutDashboard, Briefcase, ListTodo, Settings, Send, FileText, BarChart3, Inbox, Menu, X, Workflow, UserCircle, LogOut, Sparkles } from 'lucide-react';
 import { useAuth, usePipeline } from '../context/contexts';
 import { Spinner } from './Feedback';
 
 const LINKS = [
   ['/', 'Dashboard', LayoutDashboard, true],
+  ['/assistant', 'Assistant', Sparkles],
   ['/jobs', 'Job Listings', Briefcase],
   ['/tracker', 'Tracker', ListTodo],
   ['/applications', 'Applications', Inbox],
