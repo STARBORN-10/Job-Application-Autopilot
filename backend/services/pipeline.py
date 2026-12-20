@@ -512,6 +512,12 @@ def _persist_status(db, started_at: str, summary: Dict[str, Any]) -> None:
             pass
 
 
+def finish_if_abandoned() -> None:
+    """Never leave the progress panel spinning if a manually started run did not report its end."""
+    if progress.is_active() and not _pipeline_lock.locked():
+        progress.finish(False, "The run ended unexpectedly.", error="The run ended unexpectedly.")
+
+
 def get_pipeline_status(db: Optional[Any] = None) -> Dict[str, Any]:
     """Whether the pipeline is running, the last finished run (memory, else the database) and source health."""
     with _status_lock:
