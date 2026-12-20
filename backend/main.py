@@ -31,11 +31,11 @@ from services.pipeline import run_automation_pipeline, get_pipeline_status
 from services import ai_service, analytics as analytics_service, llm, telegram_bot
 from services import notification_service
 from services import export as export_service, resume_tailor
+from services import job_actions
 from services.autofill import policy as autofill_policy, runner as autofill_runner, service as autofill_service
 from services.autofill.profile import ApplicantProfile, get_profile as get_applicant_profile, save_profile as save_applicant_profile
 from services.progress import progress as pipeline_progress
 from services.tasks import tasks as task_registry
-from services.decisions import record_decision
 from services.apply import emailer as apply_emailer, service as apply_service
 from services.retry import retry_call
 from services.scoring import tuning as scoring_tuning, weights as scoring_weights
@@ -772,10 +772,8 @@ def _run_pipeline_from_trigger(user_id: Optional[int] = None) -> None:
         try:
             run_automation_pipeline(progress_begun=True)
         finally:
-            # Never leave the progress panel spinning if the run did not report its end.
             from services import pipeline as _pipeline
-            if pipeline_progress.is_active() and not _pipeline._pipeline_lock.locked():
-                pipeline_progress.finish(False, "The run ended unexpectedly.", error="The run ended unexpectedly.")
+            _pipeline.finish_if_abandoned()
 
 
 @app.get("/api/automation/status")
@@ -875,104 +873,13 @@ def tune_scoring_weights(apply: bool = Query(False), db: Session = Depends(get_d
     return scoring_tuning.tune(db, apply=apply)
 
 
-def _after_approval(db: Session, job: models.Job) -> dict:
-    """
-    Everything that follows an approval, in order, never breaking the approval itself:
-    1. tailored resume (AUTO_TAILOR_ON_APPROVE, default on; skipped when the score is already >= the threshold),
-    2. apply with the safest method (e-mail, dry run by default, or assisted),
-    3. for Greenhouse / Lever / Ashby pages, start pre-filling the form in the background (AUTOFILL_ON_APPROVE,
-       needs Playwright; never submits unless explicitly allowed).
-    """
-    result = {"application": None, "tailored_resume": None, "tailor_error": None, "autofill_task": None,
-              "autofill_note": None}
-    if resume_tailor.auto_tailor_on_approve():
-        try:
-            result["tailored_resume"] = resume_tailor.to_dict(resume_tailor.tailor_for_job(db, job))
-        except resume_tailor.TailorError as exc:
-            result["tailor_error"] = str(exc)
-        except Exception as exc:
-            logger.exception(f"Tailoring the resume for job {job.id} failed")
-            db.rollback()
-            result["tailor_error"] = f"Tailoring failed ({type(exc).__name__}); the original resume is used."
-    try:
-        result["application"] = apply_service.apply_for_job(db, job)
-    except Exception:
-        logger.exception(f"Applying for job {job.id} failed")
-        db.rollback()
-    app_row = result["application"]
-    if app_row is not None and app_row.method == "assisted" and autofill_service.supported_ats(job.url):
-        if not autofill_policy.on_approve():
-            result["autofill_note"] = "Form pre-fill on approve is off; use 'Pre-fill application form'."
-        elif not autofill_runner.playwright_available():
-            result["autofill_note"] = autofill_runner.INSTALL_HINT
-        else:
-            try:
-                result["autofill_task"] = autofill_service.start_prefill(job.id)
-            except autofill_service.AutofillUnavailable as exc:
-                result["autofill_note"] = str(exc)
-            except Exception:
-                logger.exception(f"Starting the form pre-fill for job {job.id} failed")
-                result["autofill_note"] = "Could not start the form pre-fill."
-    return result
-
-
 def _on_approved(db: Session, job: models.Job) -> Optional[models.Application]:
     """After an approval from Telegram: same steps as the dashboard. Returns the application row."""
-    return _after_approval(db, job)["application"]
-
-
-def _screenshot_url(app_row: models.Application, payload: dict) -> Optional[str]:
-    return f"/api/applications/{app_row.id}/screenshot" if payload.get("screenshot") else None
-
-
-def _application_out(app_row: Optional[models.Application], job: Optional[models.Job] = None) -> Optional[dict]:
-    if app_row is None:
-        return None
-    try:
-        payload = json.loads(app_row.payload_summary) if app_row.payload_summary else {}
-    except ValueError:
-        payload = {}
-    # Never expose server file-system paths; the screenshot is served by its own endpoint.
-    public = {k: v for k, v in payload.items() if k not in ("screenshot", "screenshot_after_submit")}
-    out = {
-        "id": app_row.id, "job_id": app_row.job_id, "method": app_row.method, "status": app_row.status,
-        "dry_run": bool(app_row.dry_run), "payload_summary": public, "error": app_row.error,
-        "outcome": apply_service.describe(app_row, payload),
-        "resume_kind": payload.get("resume_kind"),
-        "resume_file": payload.get("resume_file") or payload.get("attachment"),
-        "screenshot_url": _screenshot_url(app_row, payload),
-        "created_at": app_row.created_at.isoformat() if app_row.created_at else None,
-        "updated_at": app_row.updated_at.isoformat() if app_row.updated_at else None,
-    }
-    if job is not None:
-        out.update(job_title=job.title, job_company=job.company, job_url=job.url, job_source=job.source,
-                   cover_letter=job.cover_letter if app_row.method in ("assisted", "autofill", "email") else None)
-    return out
+    return job_actions.after_approval(db, job)["application"]
 
 
 def _decide(job_id: int, decision: str, db: Session) -> dict:
-    job = crud.get_job(db, job_id)
-    if job is None:
-        raise HTTPException(status_code=404, detail="Job not found")
-    outcome = record_decision(db, job, decision, channel="dashboard")
-    extra = _after_approval(db, job) if outcome.changed and decision == "approved" else {}
-    application = extra.get("application")
-    db.refresh(job)
-    app_out = _application_out(application, job)
-    if decision == "approved":
-        if not outcome.changed:
-            message = "This job was already approved; nothing was repeated."
-        elif app_out:
-            message = app_out["outcome"]
-        else:
-            message = "Approved, but the apply step could not run (see the server log)."
-    else:
-        message = ("Skipped: the job is hidden from your top matches and counted as 'not interested' for score "
-                   "tuning. Nothing was sent." if outcome.changed else "This job was already skipped.")
-    return {"job": schemas.JobResponse.model_validate(job).model_dump(mode="json"), "changed": outcome.changed,
-            "application": app_out, "message": message,
-            "tailored_resume": extra.get("tailored_resume"), "tailor_error": extra.get("tailor_error"),
-            "autofill_task": extra.get("autofill_task"), "autofill_note": extra.get("autofill_note")}
+    return job_actions.decide(db, _job_or_404(db, job_id), decision, channel="dashboard")
 
 
 def _job_or_404(db: Session, job_id: int) -> models.Job:
@@ -1007,7 +914,7 @@ def job_timeline(job_id: int, db: Session = Depends(get_db)):
         events.append({"at": a.created_at.isoformat() if a.created_at else None, "kind": f"application_{a.method}",
                        "status": a.status, "text": apply_service.describe(a)})
     events.sort(key=lambda e: e["at"] or "")
-    return {"events": events, "applications": [_application_out(a, job) for a in reversed(apps)],
+    return {"events": events, "applications": [job_actions.application_out(a, job) for a in reversed(apps)],
             "tasks": task_registry.for_job(job_id)}
 
 
@@ -1127,7 +1034,7 @@ def apply_job(job_id: int, db: Session = Depends(get_db)):
         application = apply_service.apply_for_job(db, job)
     except apply_service.NotApprovedError as exc:
         raise HTTPException(status_code=409, detail=str(exc))
-    return _application_out(application, job)
+    return job_actions.application_out(application, job)
 
 
 @app.get("/api/applications")
@@ -1135,7 +1042,7 @@ def list_applications(limit: int = Query(200, ge=1, le=1000), db: Session = Depe
     """Application log, newest first, with the job's title/company/link."""
     rows = db.query(models.Application).order_by(models.Application.id.desc()).limit(limit).all()
     jobs = {j.id: j for j in db.query(models.Job).filter(models.Job.id.in_({r.job_id for r in rows})).all()} if rows else {}
-    return [_application_out(r, jobs.get(r.job_id)) for r in rows]
+    return [job_actions.application_out(r, jobs.get(r.job_id)) for r in rows]
 
 
 @app.get("/api/applications/config")
