@@ -287,3 +287,54 @@ export const deleteAccount = (password) =>
   request('/auth/account', { method: 'DELETE', body: { password }, fallback: 'Could not delete the account.' });
 export const createTelegramLink = () => request('/auth/telegram/link', { method: 'POST', fallback: 'Could not start linking Telegram.' });
 export const unlinkTelegram = () => request('/auth/telegram', { method: 'DELETE', fallback: 'Could not disconnect Telegram.' });
+
+// ---------------------------------------------------------------------------
+// Assistant (chat). Answers arrive as Server-Sent Events: the response stays open and the server writes
+// small blocks like "event: token\ndata: {...}\n\n" while it works. readEventStream() turns them into
+// objects and calls onEvent() for each one, so the page can update live.
+// ---------------------------------------------------------------------------
+export const fetchChatStatus = () => request('/chat/status', { fallback: 'Could not check the assistant.' });
+export const fetchConversations = () => request('/chat/conversations', { fallback: 'Could not load your conversations.' });
+export const fetchConversation = (id) =>
+  request(`/chat/conversations/${encodeURIComponent(id)}`, { fallback: 'Could not open this conversation.' });
+export const deleteConversation = (id) =>
+  request(`/chat/conversations/${encodeURIComponent(id)}`, { method: 'DELETE', fallback: 'Could not delete the conversation.' });
+
+const readEventStream = async (response, onEvent) => {
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  const flush = (block) => {
+    const dataLine = block.split('\n').find((line) => line.startsWith('data: '));
+    if (!dataLine) return;
+    try { onEvent(JSON.parse(dataLine.slice(6))); } catch { /* ignore a malformed block */ }
+  };
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, '\n');
+    let end;
+    while ((end = buffer.indexOf('\n\n')) !== -1) {   // a blank line ends one event
+      flush(buffer.slice(0, end));
+      buffer = buffer.slice(end + 2);
+    }
+  }
+  if (buffer.trim()) flush(buffer);
+};
+
+const streamChat = async (path, body, onEvent, { admin = false } = {}) => {
+  const headers = { 'Content-Type': 'application/json', Accept: 'text/event-stream' };
+  if (admin && ADMIN_KEY) headers['X-Admin-Key'] = ADMIN_KEY;
+  // The timeout covers waiting for the server to start answering (it may be waking up); the stream itself can run longer.
+  const response = await apiFetch(apiUrl(path), { method: 'POST', headers, body: JSON.stringify(body) }, 90000);
+  if (!response.ok) throw await errorFromResponse(response, 'The assistant could not answer.');
+  await readEventStream(response, onEvent);
+};
+
+// Send a message (no conversationId = start a new conversation). voice=true asks for short spoken-style replies.
+export const sendChatMessage = ({ message, conversationId, voice = false }, onEvent) =>
+  streamChat('/chat/messages', { message, voice, ...(conversationId ? { conversation_id: conversationId } : {}) }, onEvent);
+
+// Answer an Approve / Cancel card: { approved: true|false } or { decisions: { actionId: true|false } }.
+export const answerChatApproval = (conversationId, answer, onEvent, { voice = false } = {}) =>
+  streamChat(`/chat/conversations/${encodeURIComponent(conversationId)}/approval`, { ...answer, voice }, onEvent, { admin: true });
