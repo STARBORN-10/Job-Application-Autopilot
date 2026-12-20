@@ -160,5 +160,10 @@ def delete_account(payload: DeleteIn, request: Request, db: Session = Depends(ge
     user = _me(request, db)
     if not auth.verify_password(payload.password, user.password_hash):
         raise HTTPException(status_code=401, detail="The password is wrong.")
+    try:   # assistant conversations live outside the main database (the agent's memory file)
+        from routes_chat import forget_all_conversations
+        forget_all_conversations(db, user.id)
+    except Exception:
+        logger.warning("Could not delete the assistant conversations of a deleted account")
     counts = auth.delete_account(db, user)
     return {"message": "Your account and data were deleted.", "deleted": counts}

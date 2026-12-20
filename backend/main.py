@@ -25,6 +25,7 @@ load_dotenv(dotenv_path=Path(__file__).resolve().parent / ".env")
 import auth, models, schemas, crud, tenancy
 import db_migrations
 from routes_auth import router as auth_router
+from routes_chat import router as chat_router
 from database import SessionLocal, engine, get_db
 from security import require_admin, trigger_cooldown
 from services.pipeline import run_automation_pipeline, get_pipeline_status
@@ -148,6 +149,7 @@ async def lifespan(_app: FastAPI):
 # through) and scopes the request's database session to that user.
 app = FastAPI(title="Job Application Autopilot API", lifespan=lifespan, dependencies=[Depends(auth.authenticate)])
 app.include_router(auth_router)
+app.include_router(chat_router)
 
 # ---------------------------------------------------------------------------
 # CORS
