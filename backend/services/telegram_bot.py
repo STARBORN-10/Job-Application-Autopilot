@@ -10,6 +10,9 @@ With accounts on, each user links their own chat (Profile page -> Connect Telegr
 bot); a tap is then handled as that user and can only touch that user's jobs. Without accounts (or for the
 server owner) the chat in TELEGRAM_CHAT_ID is obeyed, as before. Everything degrades to a logged no-op when the
 bot is not configured.
+
+Text messages and voice notes from a linked chat go to the assistant (services/agent/telegram_chat.py), and
+its Approve / Cancel cards use callback data "chat:yes" / "chat:no".
 """
 import logging
 import os
@@ -79,8 +82,15 @@ def handle_update(db, update: dict, client: Optional[httpx.Client] = None,
 
     cq = update.get("callback_query")
     if not cq:
+        message = update.get("message") or {}
+        if message.get("text") or message.get("voice") or message.get("audio"):
+            from services.agent import telegram_chat   # imported here: loads the agent only when it is used
+            return telegram_chat.handle_message(db, message, chat_id, tenancy.current_user_id(), client)
         return {"handled": False, "reason": "not_a_button_tap"}
     data = cq.get("data") or ""
+    if data.startswith("chat:"):
+        from services.agent import telegram_chat
+        return telegram_chat.handle_callback(db, cq, chat_id, tenancy.current_user_id(), client)
     action, _, raw_id = data.partition(":")
 
     def answer(text: str) -> None:

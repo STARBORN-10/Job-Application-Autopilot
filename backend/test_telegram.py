@@ -126,8 +126,12 @@ def run():
         check(telegram_bot.handle_update(db, u, FakeTelegram().client())["reason"] == reason, f"'{data}' rejected")
     check(telegram_bot.handle_update(db, tap(99999, "approve"), FakeTelegram().client())["reason"] == "job_not_found",
           "Unknown job id handled")
+    fake = FakeTelegram()
     check(telegram_bot.handle_update(db, {"update_id": 1, "message": {"chat": {"id": 555}, "text": "hi"}},
-                                     FakeTelegram().client())["reason"] == "not_a_button_tap", "Plain messages ignored")
+                                     fake.client())["reason"] == "assistant_unavailable"
+          and "not set up" in fake.calls[-1][1]["text"], "Plain messages go to the assistant (here: not set up)")
+    check(telegram_bot.handle_update(db, {"update_id": 1, "message": {"chat": {"id": 555}, "sticker": {}}},
+                                     FakeTelegram().client())["reason"] == "not_a_button_tap", "Stickers ignored")
 
     check.section("4. Polling mode")
     tg = FakeTelegram(updates=[tap(other.id, "approve")])
