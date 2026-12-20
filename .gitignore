@@ -26,3 +26,6 @@ backend/generated/
 
 # generated local session-token secret
 backend/.auth_secret
+
+# assistant conversation memory (LangGraph checkpoints)
+backend/data/
