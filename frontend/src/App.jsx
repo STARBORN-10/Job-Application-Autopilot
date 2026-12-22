@@ -1,6 +1,6 @@
 import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Link } from 'react-router-dom';
-import Sidebar from './components/Sidebar';
+import TopNav from './components/TopNav';
 import BackendBanner from './components/BackendBanner';
 import ToastProvider from './context/ToastProvider';
 import AuthProvider from './context/AuthProvider';
@@ -30,9 +30,9 @@ function App() {
       <ToastProvider>
         <AuthProvider>
         <PipelineProvider>
-          <div className="app-container">
-            <Sidebar />
-            <main className="main-content">
+          <div className="app-shell">
+            <TopNav />
+            <main className="main-content" id="main">
               <BackendBanner />
               <Routes>
                 <Route path="/" element={<Dashboard />} />
