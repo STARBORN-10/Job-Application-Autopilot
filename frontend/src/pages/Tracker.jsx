@@ -1,11 +1,21 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { GripVertical } from 'lucide-react';
 import { fetchJobs, updateJob } from '../api';
 import { usePipeline, useToast } from '../context/contexts';
-import { DecisionBadge, ScoreBadge, SourceBadge } from '../components/Badges';
+import { CompanyLogo, DecisionBadge, ScoreRing } from '../components/Badges';
 import { ErrorState, PageLoader } from '../components/Feedback';
-import { TRACKER_STATUSES } from '../lib/format';
+import { timeAgo, TRACKER_STATUSES } from '../lib/format';
 
+const COLUMN_HINT = {
+  'To Apply': 'Saved, not applied yet',
+  Applied: 'Waiting to hear back',
+  Interview: 'In the interview process',
+  Offer: 'You got an offer',
+  Rejected: 'Closed',
+};
+
+// Kanban board of your own progress. Drag a card to another column (or use its menu) to change its status.
 const Tracker = () => {
   const { notify } = useToast();
   const { jobsVersion } = usePipeline();
@@ -15,6 +25,8 @@ const Tracker = () => {
   const [reload, setReload] = useState(0);
   const [hideSkipped, setHideSkipped] = useState(true);
   const [saving, setSaving] = useState(null);
+  const [dragId, setDragId] = useState(null);
+  const [overCol, setOverCol] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -25,66 +37,94 @@ const Tracker = () => {
     return () => { cancelled = true; };
   }, [reload, jobsVersion]);
 
-  const handleStatusChange = async (job, status) => {
+  // Optimistic move: the card jumps columns at once and goes back if the server refuses.
+  const moveJob = async (job, status) => {
+    if ((job.status || 'To Apply') === status) return;
+    const before = job.status;
+    setJobs((prev) => prev.map((j) => (j.id === job.id ? { ...j, status } : j)));
     setSaving(job.id);
     try {
       const updated = await updateJob(job.id, { status });
       setJobs((prev) => prev.map((j) => (j.id === updated.id ? updated : j)));
     } catch (err) {
+      setJobs((prev) => prev.map((j) => (j.id === job.id ? { ...j, status: before } : j)));
       notify({ type: 'error', title: 'Could not move the job', message: err.message });
     } finally {
       setSaving(null);
     }
   };
 
+  const onDrop = (col) => (e) => {
+    e.preventDefault();
+    const id = Number(e.dataTransfer.getData('text/plain'));
+    const job = jobs.find((j) => j.id === id);
+    setOverCol(null);
+    setDragId(null);
+    if (job) moveJob(job, col);
+  };
+
   if (loading) return <PageLoader label="Loading your tracker" />;
 
   const visible = jobs.filter((j) => !(hideSkipped && j.approval_status === 'skipped' && (j.status || 'To Apply') === 'To Apply'));
+  const counts = Object.fromEntries(TRACKER_STATUSES.map((s) => [s, visible.filter((j) => (j.status || 'To Apply') === s).length]));
+  const active = counts.Applied + counts.Interview + counts.Offer;
 
   return (
     <div>
       <div className="page-head">
         <div className="page-head-text">
-          <h1 className="page-title">Application tracker</h1>
+          <h1 className="page-title">Tracker</h1>
           <p className="page-description">
-            Your own progress for each job. Approving prepares an application; a sent e-mail moves the job to Applied
-            automatically, everything else you move here yourself.
+            Drag a card to move it. {active} active application{active === 1 ? '' : 's'}
+            {counts.Interview + counts.Offer > 0 ? `, ${counts.Interview + counts.Offer} in interviews or offers` : ''}.
           </p>
         </div>
         <label className="check-label">
           <input type="checkbox" checked={hideSkipped} onChange={(e) => setHideSkipped(e.target.checked)} />
-          Hide "Not interested" jobs
+          Hide "Not interested"
         </label>
       </div>
       {error && <ErrorState title="Could not load jobs" message={error} onRetry={() => setReload((n) => n + 1)} />}
 
       <div className="kanban-board">
         {TRACKER_STATUSES.map((col) => {
-          const colJobs = visible.filter((j) => (j.status || 'To Apply') === col);
+          const colJobs = visible.filter((j) => (j.status || 'To Apply') === col)
+            .sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
+          const key = col.toLowerCase().replace(/\s+/g, '-');
           return (
-            <section key={col} className="kanban-column" aria-label={col}>
+            <section key={col} className={`kanban-column col-${key}${overCol === col ? ' drop-over' : ''}`} aria-label={col}
+              onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; if (overCol !== col) setOverCol(col); }}
+              onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOverCol(null); }}
+              onDrop={onDrop(col)}>
               <div className="kanban-header">
-                {col} <span className="badge badge-neutral">{colJobs.length}</span>
+                <span className="kanban-name"><i className="col-dot" aria-hidden="true" />{col}</span>
+                <span className="kanban-count">{colJobs.length}</span>
               </div>
+              <p className="kanban-hint">{COLUMN_HINT[col]}</p>
               <div className="kanban-cards">
                 {colJobs.map((job) => (
-                  <div key={job.id} className="kanban-card">
-                    <div className="kanban-title">
-                      <Link to={`/jobs/${job.id}`}>{job.title}</Link>
-                      <ScoreBadge score={job.score} size="sm" />
+                  <article key={job.id} className={`kanban-card${dragId === job.id ? ' dragging' : ''}${saving === job.id ? ' saving' : ''}`}
+                    draggable onDragStart={(e) => { e.dataTransfer.setData('text/plain', String(job.id)); e.dataTransfer.effectAllowed = 'move'; setDragId(job.id); }}
+                    onDragEnd={() => { setDragId(null); setOverCol(null); }}>
+                    <div className="kanban-top">
+                      <GripVertical size={14} className="grip" aria-hidden="true" />
+                      <CompanyLogo name={job.company} size="sm" />
+                      <div className="min0 kanban-text">
+                        <Link to={`/jobs/${job.id}`} className="kanban-title" draggable={false}>{job.title}</Link>
+                        <div className="kanban-company">{[job.company, timeAgo(job.date_found)].filter(Boolean).join(' · ')}</div>
+                      </div>
+                      <ScoreRing score={job.score} size={40} stroke={3} />
                     </div>
-                    <div className="muted small kanban-company">{job.company}</div>
-                    <div className="badge-row">
-                      <SourceBadge source={job.source} url={job.url} />
-                      {job.approval_status !== 'pending' && <DecisionBadge status={job.approval_status} />}
+                    <div className="kanban-foot">
+                      {job.approval_status && job.approval_status !== 'pending' ? <DecisionBadge status={job.approval_status} /> : <span />}
+                      <select className="mini-select" value={job.status || 'To Apply'} disabled={saving === job.id}
+                        onChange={(e) => moveJob(job, e.target.value)} aria-label={`Move "${job.title}" to`}>
+                        {TRACKER_STATUSES.map((c) => <option key={c} value={c}>{c}</option>)}
+                      </select>
                     </div>
-                    <select className="form-control form-control-sm" value={job.status || 'To Apply'} disabled={saving === job.id}
-                      onChange={(e) => handleStatusChange(job, e.target.value)} aria-label={`Status of ${job.title}`}>
-                      {TRACKER_STATUSES.map((c) => <option key={c} value={c}>{c}</option>)}
-                    </select>
-                  </div>
+                  </article>
                 ))}
-                {colJobs.length === 0 && <div className="kanban-empty">No jobs</div>}
+                {colJobs.length === 0 && <div className="kanban-empty">Drop a job here</div>}
               </div>
             </section>
           );
