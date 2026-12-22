@@ -1,4 +1,5 @@
 // Shared display helpers: sources, scores, statuses and dates.
+import { formatDistanceToNowStrict } from 'date-fns';
 
 // Known sources (lower-case ids from the backend) with a short label and badge colours.
 export const SOURCE_META = {
@@ -92,3 +93,15 @@ export const formatDuration = (seconds) => {
   if (s < 60) return `${s}s`;
   return `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s`;
 };
+
+// "3 days ago" from a stored timestamp; null when the date is missing.
+export const timeAgo = (iso) => {
+  const d = parseDate(iso);
+  return d ? `${formatDistanceToNowStrict(d)} ago` : null;
+};
+
+// True while the user types in a field, so single-key shortcuts (A, S, J, K...) do not fire.
+export const isTypingTarget = (el) => Boolean(el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)));
+
+// Jobs still waiting for an Approve / Not interested decision (and not already applied to).
+export const needsDecision = (job) => (job.approval_status || 'pending') === 'pending' && (job.status || 'To Apply') === 'To Apply';
