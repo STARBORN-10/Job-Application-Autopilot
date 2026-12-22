@@ -7,7 +7,7 @@ import ScoreBreakdown from '../components/ScoreBreakdown';
 import ApprovalControls from '../components/ApprovalControls';
 import ResumeTailorPanel from '../components/ResumeTailorPanel';
 import JobApplicationPanel from '../components/JobApplicationPanel';
-import { AlsoFoundOn, DecisionBadge, NewTag, ScoreBadge, SourceBadge } from '../components/Badges';
+import { AlsoFoundOn, CompanyLogo, DecisionBadge, NewTag, ScoreRing, SourceBadge } from '../components/Badges';
 import { CopyButton, ErrorState, PageLoader, Spinner } from '../components/Feedback';
 import { formatDate, TRACKER_STATUSES } from '../lib/format';
 
@@ -110,6 +110,7 @@ const JobDetails = () => {
 
       <section className="card job-hero">
         <div className="job-hero-main">
+          <CompanyLogo name={job.company} size="lg" />
           <h1 className="page-title job-hero-title">{job.title}</h1>
           <div className="job-hero-sub">{[job.company, job.location].filter(Boolean).join(' · ')}</div>
           <div className="badge-row">
@@ -120,7 +121,7 @@ const JobDetails = () => {
           </div>
         </div>
         <div className="job-hero-side">
-          <ScoreBadge score={job.score} size="lg" />
+          <ScoreRing score={job.score} size={120} stroke={7} />
           <ApprovalControls job={job} onChange={afterDecision} />
           <label className="field-inline">
             <span className="small muted">Your tracker status</span>
