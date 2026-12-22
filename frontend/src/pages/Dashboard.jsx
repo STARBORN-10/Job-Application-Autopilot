@@ -133,7 +133,7 @@ const Dashboard = () => {
             </div>
             <StatRow label={`Good matches (Score ${minScore}+)`} value={good.length} of={jobs.length} accent hint="Scored at or above your minimum score" />
             <StatRow label="Waiting for a decision" value={queue.length} of={jobs.length} />
-            <StatRow label="Applied or further" value={applied.length} of={jobs.length} hint="Applied, Interview or Offer" />
+            <StatRow label="In review" value={applied.length} of={jobs.length} hint="Applied, Interview or Offer" />
             <StatRow label="Interviews & offers" value={interviews.length} of={jobs.length} accent />
           </div>
 
