@@ -15,7 +15,7 @@ export { DecisionBadge as ApprovalBadge };
 const APPROVE_STEPS = ['Saving your decision...', 'Preparing your resume (tailoring can take up to a minute)...',
   'Preparing the application...'];
 
-const ApproveDialog = ({ job, onClose, onDone }) => {
+export const ApproveDialog = ({ job, onClose, onDone }) => {
   const { notify } = useToast();
   const [preview, setPreview] = useState(null);
   const [error, setError] = useState(null);
