@@ -46,7 +46,7 @@ export const ScoreRing = ({ score, size = 92, stroke = 6 }) => {
   const circumference = 2 * Math.PI * r;
   const label = RING_LABEL[cls];
   return (
-    <div className={`score-ring ${cls}${size < 70 ? ' score-ring-sm' : ''}`} style={{ width: size, height: size }}
+    <div className={`score-ring ${cls}${size < 70 ? ' score-ring-sm' : ''}${size < 48 ? ' score-ring-xs' : ''}`} style={{ width: size, height: size }}
       role="img" aria-label={scored ? `Match score ${formatScore(score)} out of 10: ${label.toLowerCase()}` : 'Not scored yet'}
       title={scored ? `Match score ${formatScore(score)} / 10` : 'Not scored yet'}>
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
@@ -81,5 +81,10 @@ export const DecisionBadge = ({ status }) => {
   const d = DECISION[status || 'pending'] || DECISION.pending;
   return <span className={`badge ${d.badge}`} title="Approve / Not interested decision">{d.label}</span>;
 };
+
+// White tile with the company's first letter (stands in for a logo).
+export const CompanyLogo = ({ name, size = 'md' }) => (
+  <span className={`company-logo company-logo-${size}`} aria-hidden="true">{(name || '?').trim().charAt(0)}</span>
+);
 
 export const NewTag = () => <span className="badge badge-new" title="Found by the latest job search">NEW</span>;
