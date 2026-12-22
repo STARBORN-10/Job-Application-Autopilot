@@ -51,7 +51,7 @@ const AuthPage = () => {
   return (
     <div className="auth-page">
       <div className="auth-card card">
-        <div className="auth-brand"><Send size={22} color="var(--primary)" aria-hidden="true" /> <span>Autopilot</span></div>
+        <div className="auth-brand"><span className="brand-mark" aria-hidden="true"><Send size={17} strokeWidth={2.4} /></span> <span>Autopilot</span></div>
         <h1 className="auth-title">{registering ? 'Create your account' : 'Welcome back'}</h1>
         <p className="muted auth-sub">
           {registering

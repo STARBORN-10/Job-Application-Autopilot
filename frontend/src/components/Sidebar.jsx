@@ -36,7 +36,7 @@ const Sidebar = () => {
     <nav className={`sidebar${open ? ' sidebar-open' : ''}`} aria-label="Main">
       <div className="sidebar-header">
         <Link to="/" className="brand" onClick={close}>
-          <Send size={22} color="var(--primary)" aria-hidden="true" />
+          <span className="brand-mark" aria-hidden="true"><Send size={17} strokeWidth={2.4} /></span>
           <span>Autopilot</span>
         </Link>
         <RunIndicator onNavigate={close} />
