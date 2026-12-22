@@ -136,7 +136,7 @@ const UploadCard = ({ onUploaded }) => {
             textAlign: 'center',
             cursor: 'pointer',
             transition: 'border-color 0.2s ease, background-color 0.2s ease',
-            backgroundColor: dragging ? 'rgba(79,70,229,0.04)' : file ? 'rgba(16,185,129,0.04)' : 'transparent',
+            backgroundColor: dragging ? 'rgba(192,252,1,0.05)' : file ? 'rgba(16,185,129,0.04)' : 'transparent',
           }}
         >
           <input
@@ -392,7 +392,7 @@ const ResumeRow = ({ resume, onDelete, onReplace, onRoleChange, onActivate, onVi
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flex: '1 1 200px', minWidth: 0 }}>
           <div style={{
             width: 44, height: 44, flexShrink: 0,
-            background: resume.is_active ? 'rgba(16,185,129,0.1)' : 'rgba(79,70,229,0.08)',
+            background: resume.is_active ? 'rgba(16,185,129,0.1)' : 'rgba(192,252,1,0.1)',
             borderRadius: 'var(--radius-md)',
             display: 'flex', alignItems: 'center', justifyContent: 'center'
           }}>
@@ -603,7 +603,7 @@ const ResumeManager = () => {
       {statusToast && (
         <div style={{
           backgroundColor: 'var(--success)',
-          color: 'white',
+          color: 'var(--on-primary)',
           padding: '0.75rem 1.25rem',
           borderRadius: 'var(--radius-md)',
           marginBottom: '1.5rem',

@@ -7,7 +7,7 @@ import { Briefcase, Star, Send, TrendingUp } from 'lucide-react';
 const STATUS_COLORS = {
   'To Apply': 'var(--warning)',
   Applied: 'var(--primary)',
-  Interview: '#0ea5e9',
+  Interview: 'var(--info)',
   Offer: 'var(--success)',
   Rejected: 'var(--danger)',
 };
@@ -126,7 +126,7 @@ const Analytics = () => {
         {stat('Total Jobs', data.total_jobs, Briefcase, 'var(--primary)')}
         {stat('Average Match Score', data.average_score, Star, 'var(--warning)')}
         {stat('Application Rate', `${data.application_rate}%`, Send, 'var(--success)')}
-        {stat('Interview Rate', `${data.interview_rate}%`, TrendingUp, '#0ea5e9')}
+        {stat('Interview Rate', `${data.interview_rate}%`, TrendingUp, 'var(--info)')}
       </div>
 
       {data.total_jobs === 0 ? (

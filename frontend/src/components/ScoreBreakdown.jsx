@@ -71,7 +71,7 @@ const ScoreBreakdown = ({ breakdown }) => {
     <div>
       {breakdown.description_quality === 'snippet' && (
         <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'flex-start', padding: '0.6rem 0.8rem', marginBottom: '1rem',
-          borderRadius: 'var(--radius-md)', background: 'rgba(245,158,11,0.1)', color: '#92400e', fontSize: '0.8rem' }}>
+          borderRadius: 'var(--radius-md)', background: 'rgba(245,158,11,0.1)', color: 'var(--warning)', fontSize: '0.8rem' }}>
           <Info size={15} style={{ flexShrink: 0, marginTop: 2 }} />
           Only a short snippet of this posting was available, so the skills part counts for less
           (confidence {Math.round((breakdown.confidence || 0) * 100)}%). Open the original posting for the full requirements.
