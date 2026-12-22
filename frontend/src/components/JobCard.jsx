@@ -1,12 +1,20 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CheckSquare, ExternalLink } from 'lucide-react';
+import { formatDistanceToNowStrict } from 'date-fns';
 import { updateJob } from '../api';
 import { useToast } from '../context/contexts';
 import ApprovalControls from './ApprovalControls';
-import { AlsoFoundOn, DecisionBadge, NewTag, ScoreBadge, SourceBadge, StatusBadge } from './Badges';
+import { AlsoFoundOn, DecisionBadge, NewTag, ScoreRing, SourceBadge, StatusBadge } from './Badges';
 import { ScoreBreakdownCompact } from './ScoreBreakdown';
 import { Spinner } from './Feedback';
+import { parseDate } from '../lib/format';
+
+// "3 days ago" from the date the job was saved; empty when the date is missing.
+const foundAgo = (iso) => {
+  const d = parseDate(iso);
+  return d ? `${formatDistanceToNowStrict(d)} ago` : null;
+};
 
 // One job in a list. Layout: details on the left (shrinks, long text wraps / truncates), score and
 // actions on the right; stacks into one column on narrow screens so no button is ever clipped.
@@ -28,18 +36,30 @@ const JobCard = ({ job, isNew = false, onChange, variant = 'full' }) => {
     }
   };
 
-  const meta = [job.company, job.location, full ? job.job_type : null, job.experience].filter(Boolean);
+  const meta = [job.company, foundAgo(job.date_found)].filter(Boolean);
+  const chips = [job.location, job.job_type, job.experience].filter(Boolean);
+  const initial = (job.company || job.title || '?').trim().charAt(0);
 
   return (
     <article className={`job-card${isNew ? ' job-card-new' : ''}`}>
       <div className="job-card-main">
-        <div className="job-card-title-row">
-          <Link to={`/jobs/${job.id}`} className="job-title" title={job.title}>{job.title}</Link>
-          {isNew && <NewTag />}
+        <div className="job-card-head">
+          <span className="company-logo" aria-hidden="true">{initial}</span>
+          <div className="min0">
+            <div className="job-card-title-row">
+              <Link to={`/jobs/${job.id}`} className="job-title" title={job.title}>{job.title}</Link>
+              {isNew && <NewTag />}
+            </div>
+            <div className="job-meta" title={meta.join(' · ')}>
+              {meta.map((m, i) => <span key={i} className={i === 0 && job.company ? 'job-company' : undefined}>{m}</span>)}
+            </div>
+          </div>
         </div>
-        <div className="job-meta" title={meta.join(' · ')}>
-          {meta.map((m, i) => <span key={i} className={i === 0 ? 'job-company' : undefined}>{m}</span>)}
-        </div>
+        {chips.length > 0 && (
+          <div className="chip-row job-chips">
+            {chips.map((c, i) => <span key={`${i}-${c}`} className="chip" title={c}>{c}</span>)}
+          </div>
+        )}
         <div className="badge-row">
           <SourceBadge source={job.source} url={job.url} />
           <AlsoFoundOn job={job} compact={!full} />
@@ -50,7 +70,7 @@ const JobCard = ({ job, isNew = false, onChange, variant = 'full' }) => {
         {full && job.match_reason && <p className="job-reason">{job.match_reason}</p>}
       </div>
       <div className="job-card-side">
-        <ScoreBadge score={job.score} />
+        <ScoreRing score={job.score} />
         <div className="job-card-actions">
           {full && <ApprovalControls job={job} size="sm" onChange={(updated) => onChange?.(updated)} />}
           <div className="btn-group">
