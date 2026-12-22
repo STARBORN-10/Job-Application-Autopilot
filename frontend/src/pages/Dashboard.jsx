@@ -109,7 +109,7 @@ const Dashboard = () => {
             aria-label="Reload jobs" title="Reload jobs from the database">
             {refreshing ? <Spinner size={15} label="Refreshing" /> : <RefreshCw size={16} />}
           </button>
-          <FindJobsButton />
+          <FindJobsButton label="Search jobs" />
         </div>
       </header>
 
