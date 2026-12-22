@@ -2,18 +2,18 @@
 
 // Known sources (lower-case ids from the backend) with a short label and badge colours.
 export const SOURCE_META = {
-  jsearch: { label: 'JSearch', bg: '#e0e7ff', fg: '#3730a3' },
-  adzuna: { label: 'Adzuna', bg: '#dcfce7', fg: '#166534' },
-  jooble: { label: 'Jooble', bg: '#fef3c7', fg: '#92400e' },
-  ats: { label: 'Career board', bg: '#e0f2fe', fg: '#075985' },
-  amazon: { label: 'Amazon Jobs', bg: '#ffedd5', fg: '#9a3412' },
-  greenhouse: { label: 'Greenhouse', bg: '#d1fae5', fg: '#065f46' },
-  lever: { label: 'Lever', bg: '#ede9fe', fg: '#5b21b6' },
-  ashby: { label: 'Ashby', bg: '#fce7f3', fg: '#9d174d' },
-  internshala: { label: 'Internshala', bg: '#cffafe', fg: '#155e75' },
-  jobspy: { label: 'Indeed/LinkedIn', bg: '#f3e8ff', fg: '#6b21a8' },
-  make: { label: 'Imported', bg: '#f1f5f9', fg: '#475569' },
-  unknown: { label: 'Unknown', bg: '#f1f5f9', fg: '#475569' },
+  jsearch: { label: 'JSearch', bg: 'rgba(99,102,241, 0.14)', fg: '#a5b4fc' },
+  adzuna: { label: 'Adzuna', bg: 'rgba(34,197,94, 0.14)', fg: '#86efac' },
+  jooble: { label: 'Jooble', bg: 'rgba(245,158,11, 0.14)', fg: '#fcd34d' },
+  ats: { label: 'Career board', bg: 'rgba(14,165,233, 0.14)', fg: '#7dd3fc' },
+  amazon: { label: 'Amazon Jobs', bg: 'rgba(249,115,22, 0.14)', fg: '#fdba74' },
+  greenhouse: { label: 'Greenhouse', bg: 'rgba(16,185,129, 0.14)', fg: '#6ee7b7' },
+  lever: { label: 'Lever', bg: 'rgba(139,92,246, 0.14)', fg: '#c4b5fd' },
+  ashby: { label: 'Ashby', bg: 'rgba(236,72,153, 0.14)', fg: '#f9a8d4' },
+  internshala: { label: 'Internshala', bg: 'rgba(6,182,212, 0.14)', fg: '#67e8f9' },
+  jobspy: { label: 'Indeed/LinkedIn', bg: 'rgba(168,85,247, 0.14)', fg: '#d8b4fe' },
+  make: { label: 'Imported', bg: 'rgba(148,163,184, 0.14)', fg: '#cbd5e1' },
+  unknown: { label: 'Unknown', bg: 'rgba(148,163,184, 0.14)', fg: '#cbd5e1' },
 };
 
 export const sourceKey = (name) => (name || 'unknown').trim().toLowerCase();
@@ -30,7 +30,7 @@ export const atsFromUrl = (url) => {
 export const sourceMeta = (name, url) => {
   const key = sourceKey(name);
   const effective = key === 'ats' ? atsFromUrl(url) || key : key;
-  return SOURCE_META[effective] || { label: name || 'Unknown', bg: '#f1f5f9', fg: '#475569' };
+  return SOURCE_META[effective] || { label: name || 'Unknown', bg: 'rgba(148,163,184, 0.14)', fg: '#cbd5e1' };
 };
 
 export const sourceLabel = (name) => (SOURCE_META[sourceKey(name)] || { label: name || 'Unknown' }).label;
