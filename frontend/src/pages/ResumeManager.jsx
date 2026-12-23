@@ -701,7 +701,7 @@ const ResumeManager = () => {
           zIndex: 1000,
           padding: '1rem',
         }}>
-          <div className="card" style={{ maxWidth: '750px', width: '100%', maxHeight: '85vh', display: 'flex', flexDirection: 'column' }}>
+          <div className="card card-paper" style={{ maxWidth: '750px', width: '100%', maxHeight: '85vh', display: 'flex', flexDirection: 'column' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', borderBottom: '1px solid var(--border)', paddingBottom: '0.75rem' }}>
               <div>
                 <h3 style={{ margin: 0, fontSize: '1.1rem' }}>Extracted Resume Text</h3>

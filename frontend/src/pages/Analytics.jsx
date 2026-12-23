@@ -5,14 +5,14 @@ import { sourceKey, sourceLabel } from '../lib/format';
 import { Briefcase, Star, Send, TrendingUp } from 'lucide-react';
 
 const STATUS_COLORS = {
-  'To Apply': 'var(--warning)',
-  Applied: 'var(--primary)',
-  Interview: 'var(--info)',
-  Offer: 'var(--success)',
-  Rejected: 'var(--danger)',
+  'To Apply': 'var(--fill-mid)',
+  Applied: 'var(--fill-info)',
+  Interview: 'var(--primary)',
+  Offer: 'var(--fill-good)',
+  Rejected: 'var(--fill-bad)',
 };
 
-const BAR_TRACK = { background: 'var(--bg-main)', borderRadius: 999, height: 10, overflow: 'hidden', flex: 1 };
+const BAR_TRACK = { background: 'var(--border)', height: 8, overflow: 'hidden', flex: 1 };
 
 // Horizontal bar list: [{label, count}] -> proportional bars.
 const BarList = ({ rows, colorFor }) => {
@@ -25,7 +25,7 @@ const BarList = ({ rows, colorFor }) => {
           <div style={BAR_TRACK}>
             <div style={{
               width: `${(r.count / max) * 100}%`, height: '100%',
-              background: colorFor ? colorFor(r.label) : 'var(--primary)', transition: 'width 0.3s ease',
+              background: colorFor ? colorFor(r.label) : 'var(--fill-info)', transition: 'width 0.3s ease',
             }} />
           </div>
           <div style={{ width: 32, textAlign: 'right', fontWeight: 600, fontSize: '0.9rem' }}>{r.count}</div>
@@ -47,7 +47,7 @@ const Timeline = ({ points }) => {
             title={`${p.date}: ${p.count} job${p.count === 1 ? '' : 's'}`}
             style={{
               flex: 1, minHeight: 2, height: `${(p.count / max) * 100}%`,
-              background: p.count ? 'var(--primary)' : 'var(--border)', borderRadius: '3px 3px 0 0',
+              background: p.count ? 'var(--fill-info)' : 'var(--border)', borderRadius: '3px 3px 0 0',
             }}
           />
         ))}
@@ -95,7 +95,7 @@ const Analytics = () => {
     <div className="card stat-card">
       <div className="stat-label">{label}</div>
       <div className="stat-value" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-        <Icon size={28} color={color} />
+        <Icon size={20} color={color} />
         {value}
       </div>
     </div>
@@ -105,7 +105,7 @@ const Analytics = () => {
     <div>
       <div className="page-head">
         <div className="page-head-text">
-          <h1 className="page-title">Analytics</h1>
+          <h1 className="page-title">Insights</h1>
           <p className="page-description">How your job search is progressing{source ? ` (jobs found on ${sourceLabel(source)})` : ''}.</p>
         </div>
         <div className="btn-group">
@@ -123,10 +123,10 @@ const Analytics = () => {
       {error && <ErrorState title="Could not refresh analytics" message={error} compact onRetry={() => setReload((n) => n + 1)} />}
 
       <div className="grid-stats">
-        {stat('Total Jobs', data.total_jobs, Briefcase, 'var(--primary)')}
-        {stat('Average Match Score', data.average_score, Star, 'var(--warning)')}
-        {stat('Application Rate', `${data.application_rate}%`, Send, 'var(--success)')}
-        {stat('Interview Rate', `${data.interview_rate}%`, TrendingUp, 'var(--info)')}
+        {stat('Jobs found', data.total_jobs, Briefcase, 'var(--text-muted)')}
+        {stat('Average score', data.average_score, Star, 'var(--text-muted)')}
+        {stat('Application rate', `${data.application_rate}%`, Send, 'var(--text-muted)')}
+        {stat('Interview rate', `${data.interview_rate}%`, TrendingUp, 'var(--text-muted)')}
       </div>
 
       {data.total_jobs === 0 ? (
@@ -136,7 +136,7 @@ const Analytics = () => {
       ) : (
         <div className="analytics-grid">
           <div className="card">
-            <h3 className="card-title">Application Funnel</h3>
+            <h3 className="card-title">Application funnel</h3>
             <BarList
               rows={data.funnel.map(f => ({ label: f.status, count: f.count }))}
               colorFor={label => STATUS_COLORS[label] || 'var(--primary)'}
@@ -144,20 +144,20 @@ const Analytics = () => {
           </div>
 
           <div className="card">
-            <h3 className="card-title">Match Score Distribution</h3>
+            <h3 className="card-title">Match scores</h3>
             <BarList
               rows={data.score_distribution.map(s => ({ label: s.range, count: s.count }))}
-              colorFor={label => (label === '9-10' || label === '7-8' ? 'var(--success)' : label === '5-6' ? 'var(--warning)' : 'var(--danger)')}
+              colorFor={label => (label === '9-10' || label === '7-8' ? 'var(--fill-good)' : label === '5-6' ? 'var(--fill-mid)' : 'var(--fill-bad)')}
             />
           </div>
 
           <div className="card" style={{ gridColumn: '1 / -1' }}>
-            <h3 className="card-title">Jobs Found (last {days} days)</h3>
+            <h3 className="card-title">Jobs found (last {days} days)</h3>
             <Timeline points={data.jobs_over_time} />
           </div>
 
           <div className="card">
-            <h3 className="card-title">Top Companies</h3>
+            <h3 className="card-title">Top companies</h3>
             <BarList rows={data.top_companies.map(c => ({ label: c.company, count: c.count }))} />
           </div>
 

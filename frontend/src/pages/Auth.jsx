@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { AlertCircle, Eye, EyeOff, LogIn, Send, UserPlus } from 'lucide-react';
+import { AlertCircle, Eye, EyeOff, LogIn, UserPlus } from 'lucide-react';
 import { useAuth } from '../context/contexts';
+import BrandGlyph from '../components/BrandGlyph';
 import { Spinner } from '../components/Feedback';
 
 const EMAIL_RE = /^[^@\s]{1,64}@[^@\s]{1,255}\.[^@\s]{2,}$/;
@@ -51,7 +52,7 @@ const AuthPage = () => {
   return (
     <div className="auth-page">
       <div className="auth-card card">
-        <div className="auth-brand"><span className="brand-mark" aria-hidden="true"><Send size={17} strokeWidth={2.4} /></span> <span>Autopilot</span></div>
+        <div className="auth-brand"><span className="brand-mark" aria-hidden="true"><BrandGlyph /></span> <span>Autopilot</span></div>
         <h1 className="auth-title">{registering ? 'Create your account' : 'Welcome back'}</h1>
         <p className="muted auth-sub">
           {registering

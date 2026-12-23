@@ -39,8 +39,8 @@ const BackendBanner = () => {
 
   return (
     <div style={{
-      background: 'rgba(245, 158, 11, 0.12)', color: 'var(--warning)',
-      border: '1px solid rgba(245, 158, 11, 0.35)', borderRadius: 'var(--radius-md)',
+      background: 'var(--warning-soft)', color: 'var(--warning)',
+      border: '1px solid color-mix(in srgb, var(--warning) 35%, transparent)', borderRadius: 'var(--radius-md)',
       padding: '0.75rem 1.25rem', marginBottom: '1.25rem',
       display: 'flex', alignItems: 'center', gap: '0.6rem', fontSize: '0.9rem',
     }}>

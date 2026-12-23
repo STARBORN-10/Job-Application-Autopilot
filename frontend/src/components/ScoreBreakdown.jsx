@@ -10,25 +10,9 @@ const PART_LABELS = {
 };
 const PART_ORDER = ['skills', 'role', 'experience', 'preferences', 'freshness'];
 
-const barColor = (v) => (v >= 0.75 ? 'var(--success)' : v >= 0.45 ? 'var(--warning)' : 'var(--danger)');
+const barColor = (v) => (v >= 0.75 ? 'var(--fill-good)' : v >= 0.45 ? 'var(--fill-mid)' : 'var(--fill-bad)');
 
-const Chip = ({ children, tone }) => (
-  <span
-    style={{
-      display: 'inline-block',
-      padding: '0.15rem 0.55rem',
-      margin: '0 0.35rem 0.35rem 0',
-      borderRadius: 'var(--radius-full)',
-      fontSize: '0.75rem',
-      fontWeight: 500,
-      background: tone === 'good' ? 'rgba(16,185,129,0.12)' : tone === 'bad' ? 'rgba(239,68,68,0.1)' : 'var(--bg-main)',
-      color: tone === 'good' ? 'var(--success)' : tone === 'bad' ? 'var(--danger)' : 'var(--text-muted)',
-      border: '1px solid var(--border)',
-    }}
-  >
-    {children}
-  </span>
-);
+const Chip = ({ children, tone }) => <span className={`skill${tone === 'bad' ? ' skill-missing' : ''}`}>{children}</span>;
 
 // Compact version for the listing: five thin bars and the skill count.
 export const ScoreBreakdownCompact = ({ breakdown }) => {
@@ -71,7 +55,7 @@ const ScoreBreakdown = ({ breakdown }) => {
     <div>
       {breakdown.description_quality === 'snippet' && (
         <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'flex-start', padding: '0.6rem 0.8rem', marginBottom: '1rem',
-          borderRadius: 'var(--radius-md)', background: 'rgba(245,158,11,0.1)', color: 'var(--warning)', fontSize: '0.8rem' }}>
+          borderRadius: 'var(--radius-md)', background: 'var(--warning-soft)', color: 'var(--warning)', fontSize: '0.8rem' }}>
           <Info size={15} style={{ flexShrink: 0, marginTop: 2 }} />
           Only a short snippet of this posting was available, so the skills part counts for less
           (confidence {Math.round((breakdown.confidence || 0) * 100)}%). Open the original posting for the full requirements.
