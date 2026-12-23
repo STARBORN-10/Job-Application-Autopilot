@@ -2,12 +2,13 @@ import React, { useEffect, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ExternalLink, Trash2, Sparkles } from 'lucide-react';
 import { fetchJob, updateJob, deleteJob, analyzeJob } from '../api';
-import { usePipeline, useToast } from '../context/contexts';
+import { usePipeline, useScreenJob, useToast } from '../context/contexts';
 import ScoreBreakdown from '../components/ScoreBreakdown';
 import ApprovalControls from '../components/ApprovalControls';
 import ResumeTailorPanel from '../components/ResumeTailorPanel';
 import JobApplicationPanel from '../components/JobApplicationPanel';
-import { AlsoFoundOn, CompanyLogo, DecisionBadge, NewTag, ScoreRing, SourceBadge } from '../components/Badges';
+import { AlsoFoundOn, DecisionBadge, NewTag, ScoreCode, SourceBadge } from '../components/Badges';
+import TicketRoute from '../components/TicketRoute';
 import { CopyButton, ErrorState, PageLoader, Spinner } from '../components/Feedback';
 import { formatDate, TRACKER_STATUSES } from '../lib/format';
 
@@ -19,7 +20,7 @@ const JobDetails = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const { notify } = useToast();
-  const { newJobIds } = usePipeline();
+  const { jobsVersion, newJobIds } = usePipeline();
   const [job, setJob] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -30,6 +31,7 @@ const JobDetails = () => {
   const [savingStatus, setSavingStatus] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [panelsKey, setPanelsKey] = useState(0);
+  useScreenJob(job);
 
   useEffect(() => {
     let cancelled = false;
@@ -38,7 +40,7 @@ const JobDetails = () => {
       .catch((err) => { if (!cancelled) setError(err); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [id, reload]);
+  }, [id, reload, jobsVersion]);
 
   const refreshJob = () => { setReload((n) => n + 1); };
 
@@ -110,22 +112,25 @@ const JobDetails = () => {
 
       <section className="card job-hero">
         <div className="job-hero-main">
-          <CompanyLogo name={job.company} size="lg" />
-          <h1 className="page-title job-hero-title">{job.title}</h1>
-          <div className="job-hero-sub">{[job.company, job.location].filter(Boolean).join(' · ')}</div>
-          <div className="badge-row">
-            <SourceBadge source={job.source} url={job.url} />
-            <AlsoFoundOn job={job} />
-            <DecisionBadge status={job.approval_status} />
-            {newJobIds.has(job.id) && <NewTag />}
+          <div className="min0">
+            <h1 className="page-title job-hero-title">{job.title}</h1>
+            <div className="job-hero-sub">{job.company}</div>
+            <div className="badge-row">
+              <SourceBadge source={job.source} url={job.url} />
+              <AlsoFoundOn job={job} />
+              <DecisionBadge status={job.approval_status} />
+              {newJobIds.has(job.id) && <NewTag />}
+            </div>
           </div>
         </div>
-        <div className="job-hero-side">
-          <ScoreRing score={job.score} size={120} stroke={7} />
+        <ScoreCode score={job.score} />
+        <TicketRoute location={job.location} />
+
+        <div className="job-hero-actions">
           <ApprovalControls job={job} onChange={afterDecision} />
-          <label className="field-inline">
-            <span className="small muted">Your tracker status</span>
-            <select className="form-control" value={job.status || 'To Apply'} onChange={handleStatusChange} disabled={savingStatus}>
+          <label className="pill-select" title="Your own progress (tracker)">
+            <span className="sr-only">Your tracker status</span>
+            <select value={job.status || 'To Apply'} onChange={handleStatusChange} disabled={savingStatus}>
               {TRACKER_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
             </select>
           </label>
@@ -144,8 +149,8 @@ const JobDetails = () => {
         </div>
       </section>
 
-      <JobApplicationPanel job={job} refreshKey={panelsKey} onChanged={refreshJob} />
-      <ResumeTailorPanel job={job} refreshKey={panelsKey} onChanged={() => setPanelsKey((k) => k + 1)} />
+      <JobApplicationPanel job={job} refreshKey={panelsKey + jobsVersion} onChanged={refreshJob} />
+      <ResumeTailorPanel job={job} refreshKey={panelsKey + jobsVersion} onChanged={() => setPanelsKey((k) => k + 1)} />
 
       <section className="card section-card">
         <h2 className="card-title">Why this score</h2>

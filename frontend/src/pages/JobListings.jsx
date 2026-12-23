@@ -1,15 +1,16 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, Clock, ExternalLink, MapPin, Search, SlidersHorizontal, X } from 'lucide-react';
+import { ArrowRight, ExternalLink, MapPin, Search, SlidersHorizontal, X } from 'lucide-react';
 import { fetchJobs, fetchSourcesSummary, updateJob } from '../api';
-import { usePipeline, useToast } from '../context/contexts';
+import { usePipeline, useScreenJob, useToast } from '../context/contexts';
 import ExportMenu from '../components/ExportMenu';
 import FindJobsButton from '../components/FindJobsButton';
 import PipelineProgress from '../components/PipelineProgress';
 import ApprovalControls from '../components/ApprovalControls';
 import ScoreBreakdown from '../components/ScoreBreakdown';
-import { AlsoFoundOn, CompanyLogo, DecisionBadge, NewTag, ScoreRing, SourceBadge, StatusBadge } from '../components/Badges';
+import { AlsoFoundOn, DecisionBadge, NewTag, PlaceCode, ScoreCode, SourceBadge, StatusBadge } from '../components/Badges';
 import { ErrorState, PageLoader, Spinner } from '../components/Feedback';
+import TicketRoute from '../components/TicketRoute';
 import { isTypingTarget, parseDate, sourceKey, sourceLabel, timeAgo, TRACKER_STATUSES } from '../lib/format';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -41,17 +42,17 @@ const useMedia = (query) => {
 const JobRow = ({ job, selected, isNew, onOpen }) => (
   <button type="button" className={`job-row${selected ? ' selected' : ''}${isNew ? ' is-new' : ''}`} onClick={() => onOpen(job)}
     aria-current={selected ? 'true' : undefined} data-job={job.id}>
-    <CompanyLogo name={job.company} />
+    <PlaceCode location={job.location} />
     <span className="min0 job-row-main">
       <span className="job-row-title">{job.title}</span>
-      <span className="job-row-sub">{[job.company, job.location, timeAgo(job.date_found)].filter(Boolean).join(' · ')}</span>
+      <span className="job-row-sub">{[job.company, timeAgo(job.date_found)].filter(Boolean).join(' · ')}</span>
       <span className="job-row-tags">
         {isNew && <NewTag />}
         {job.approval_status && job.approval_status !== 'pending' && <DecisionBadge status={job.approval_status} />}
         {job.status && job.status !== 'To Apply' && <StatusBadge status={job.status} />}
       </span>
     </span>
-    <ScoreRing score={job.score} size={52} stroke={4} />
+    <ScoreCode score={job.score} size="sm" />
   </button>
 );
 
@@ -73,23 +74,23 @@ const JobPreview = ({ job, isNew, onChange }) => {
   return (
     <aside className="job-preview" aria-label={`Preview: ${job.title}`}>
       <div className="preview-head">
-        <CompanyLogo name={job.company} size="lg" />
         <div className="min0">
           <h2 className="preview-title">{job.title}</h2>
           <div className="deck-sub">
             <span className="deck-company">{job.company}</span>
-            {job.location && <span><MapPin size={13} aria-hidden="true" /> {job.location}</span>}
-            {timeAgo(job.date_found) && <span><Clock size={13} aria-hidden="true" /> {timeAgo(job.date_found)}</span>}
+            {timeAgo(job.date_found) && <span>{timeAgo(job.date_found)}</span>}
           </div>
           <div className="chip-row">
-            {[job.job_type, job.experience].filter(Boolean).map((f) => <span key={f} className="chip">{f}</span>)}
+            {[job.job_type, job.experience].filter(Boolean).map((f) => <span key={f}>{f}</span>)}
             <SourceBadge source={job.source} url={job.url} />
             <AlsoFoundOn job={job} compact />
             {isNew && <NewTag />}
           </div>
         </div>
-        <ScoreRing score={job.score} size={104} stroke={6} />
+        <ScoreCode score={job.score} />
       </div>
+
+      <TicketRoute location={job.location} />
 
       <div className="preview-actions">
         <ApprovalControls job={job} size="sm" onChange={(updated) => updated && onChange(updated)} />
@@ -199,6 +200,8 @@ const JobListings = () => {
 
   const visible = filtered.slice(0, shown);
   const selected = visible.find((j) => j.id === selectedId) || visible[0] || null;
+
+  useScreenJob(wide ? selected : null);
 
   // J / K or the arrow keys move through the list on wide screens.
   const nav = useRef({});

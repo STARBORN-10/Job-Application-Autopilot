@@ -3,8 +3,9 @@ import { useNavigate } from 'react-router-dom';
 import { CornerDownLeft, Search, Sparkles, Zap } from 'lucide-react';
 import { fetchJobs } from '../api';
 import { usePipeline } from '../context/contexts';
-import { CompanyLogo } from './Badges';
+import { PlaceCode } from './Badges';
 import { formatScore, scoreClass } from '../lib/format';
+import { useAssistant } from '../context/contexts';
 import { MORE_LINKS, PRIMARY_LINKS } from '../lib/navLinks';
 
 // Jobs are cached for a minute so opening search again is instant.
@@ -35,13 +36,15 @@ const CommandPalette = ({ onClose }) => {
     return () => { document.body.style.overflow = prev; };
   }, []);
 
+  const { setOpen } = useAssistant();
+
   const items = useMemo(() => {
     const q = query.trim().toLowerCase();
     const has = (text) => !q || text.toLowerCase().includes(q);
     const actions = [
       { id: 'a-find', group: 'Actions', label: 'Find new jobs now', hint: 'Search every enabled source', icon: Zap, run: () => start?.() },
       { id: 'a-review', group: 'Actions', label: 'Review my matches', hint: 'Approve or skip, one job at a time', icon: Sparkles, run: () => navigate('/') },
-      { id: 'a-ask', group: 'Actions', label: 'Ask the assistant', hint: 'Questions about your jobs in plain English', icon: Sparkles, run: () => navigate('/assistant') },
+      { id: 'a-ask', group: 'Actions', label: 'Ask the assistant', hint: 'Questions about your jobs in plain English', icon: Sparkles, run: () => setOpen(true) },
     ].filter((a) => has(`${a.label} ${a.hint}`));
     const pages = [...PRIMARY_LINKS, ...MORE_LINKS]
       .filter((l) => has(`${l.label} ${l.hint || ''}`))
@@ -57,7 +60,7 @@ const CommandPalette = ({ onClose }) => {
       job: j, run: () => navigate(`/jobs/${j.id}`),
     }));
     return [...matchingJobs, ...actions, ...pages];
-  }, [query, jobs, navigate, start]);
+  }, [query, jobs, navigate, start, setOpen]);
 
   // Keep the highlighted row in range and in view.
   const current = Math.min(active, Math.max(0, items.length - 1));
@@ -100,7 +103,7 @@ const CommandPalette = ({ onClose }) => {
                 <li id={`pal-${item.id}`} role="option" aria-selected={i === current} data-active={i === current}
                   className={`palette-item${i === current ? ' active' : ''}`}
                   onMouseMove={() => setActive(i)} onClick={() => choose(item)}>
-                  {item.job ? <CompanyLogo name={item.job.company} size="sm" /> : <span className="palette-icon"><Icon size={16} /></span>}
+                  {item.job ? <PlaceCode location={item.job.location} /> : <span className="palette-icon"><Icon size={16} /></span>}
                   <span className="min0 palette-text">
                     <span className="palette-label">{item.label}</span>
                     {item.hint && <span className="palette-hint">{item.hint}</span>}

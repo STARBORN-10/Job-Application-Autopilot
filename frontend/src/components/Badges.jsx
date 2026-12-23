@@ -1,15 +1,19 @@
 import React from 'react';
 import { alsoFoundOn, formatScore, scoreClass, sourceMeta, STATUS_BADGE } from '../lib/format';
+import { placeOf } from '../lib/places';
 
-// Coloured badge for a job source; a career-board job shows its board (Greenhouse / Lever / Ashby).
+// Name of a job source; a career-board job shows its board (Greenhouse / Lever / Ashby).
 export const SourceBadge = ({ source, url, title }) => {
   const meta = sourceMeta(source, url);
   return (
-    <span className="badge source-badge" style={{ background: meta.bg, color: meta.fg }} title={title || `Found on ${meta.label}`}>
+    <span className="source-badge" title={title || `Found on ${meta.label}`}>
       {meta.label}
     </span>
   );
 };
+
+// "JSearch", or the career board's own name.
+export const sourceName = (job) => sourceMeta(job.source, job.url).label;
 
 // "Also found on: Jooble, Adzuna" for jobs merged from several sources.
 export const AlsoFoundOn = ({ job, compact = false }) => {
@@ -29,38 +33,33 @@ export const ScoreBadge = ({ score, size = 'md' }) => (
   </span>
 );
 
-const RING_LABEL = {
+const SCORE_LABEL = {
   'score-high': 'Strong match',
   'score-medium': 'Fair match',
   'score-low': 'Weak match',
   'score-none': 'Not scored',
 };
 
-// Match score as a circular gauge: a 0-10 score becomes a percentage (7.9 -> 79%).
-// The arc colour comes from the score class (lime = strong, amber = fair, red = weak) via currentColor.
-export const ScoreRing = ({ score, size = 92, stroke = 6 }) => {
-  const cls = scoreClass(score);
+// Match score (0-10) printed as a barcode: the share of dark bars is the score, so 7.9 inks 79% of them.
+// The bar widths follow a fixed pattern; only the amount of ink carries meaning.
+const BARS = [2, 1, 1, 3, 1, 2, 1, 1, 2, 3, 1, 1, 2, 1, 3, 1, 1, 2, 1, 2, 3, 1, 1, 1, 2, 1, 3, 2, 1, 1];
+const GAP = 1.2;
+const BAR_X = BARS.map((_, i) => BARS.slice(0, i).reduce((sum, w) => sum + w + GAP, 0));
+const TOTAL = BARS.reduce((sum, w) => sum + w + GAP, 0);
+
+export const ScoreCode = ({ score, size = 'md' }) => {
   const scored = score !== null && score !== undefined;
-  const pct = scored ? Math.max(0, Math.min(100, Math.round(Number(score) * 10))) : 0;
-  const r = (size - stroke) / 2;
-  const circumference = 2 * Math.PI * r;
-  const label = RING_LABEL[cls];
+  const inked = scored ? Math.round(Math.max(0, Math.min(1, Number(score) / 10)) * BARS.length) : 0;
+  const label = SCORE_LABEL[scoreClass(score)];
   return (
-    <div className={`score-ring ${cls}${size < 70 ? ' score-ring-sm' : ''}${size < 48 ? ' score-ring-xs' : ''}`} style={{ width: size, height: size }}
-      role="img" aria-label={scored ? `Match score ${formatScore(score)} out of 10: ${label.toLowerCase()}` : 'Not scored yet'}
-      title={scored ? `Match score ${formatScore(score)} / 10` : 'Not scored yet'}>
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
-        <circle className="score-ring-track" cx={size / 2} cy={size / 2} r={r} strokeWidth={2} />
-        {scored && (
-          <circle className="score-ring-arc" cx={size / 2} cy={size / 2} r={r} strokeWidth={stroke}
-            strokeDasharray={circumference} strokeDashoffset={circumference * (1 - pct / 100)}
-            style={{ '--ring-c': circumference }} />
-        )}
+    <div className={`score-code score-code-${size}`} role="img"
+      aria-label={scored ? `Match score ${formatScore(score)} out of 10: ${label.toLowerCase()}` : 'Not scored yet'}
+      title={scored ? `${label}: ${formatScore(score)} / 10` : 'Not scored yet'}>
+      <span className="score-code-num">{scored ? formatScore(score) : '–'}</span>
+      <svg viewBox={`0 0 ${TOTAL} 10`} preserveAspectRatio="none" aria-hidden="true">
+        {BARS.map((w, i) => <rect key={i} x={BAR_X[i]} width={w} height="10" className={i < inked ? 'ink' : undefined} />)}
       </svg>
-      <div className="score-ring-text" aria-hidden="true">
-        <span className="score-ring-value">{scored ? <>{pct}<small>%</small></> : '–'}</span>
-        <span className="score-ring-label">{label}</span>
-      </div>
+      {size === 'lg' && <span className="score-code-label">{label}</span>}
     </div>
   );
 };
@@ -82,9 +81,10 @@ export const DecisionBadge = ({ status }) => {
   return <span className={`badge ${d.badge}`} title="Approve / Not interested decision">{d.label}</span>;
 };
 
-// White tile with the company's first letter (stands in for a logo).
-export const CompanyLogo = ({ name, size = 'md' }) => (
-  <span className={`company-logo company-logo-${size}`} aria-hidden="true">{(name || '?').trim().charAt(0)}</span>
-);
+// Airport code of the job's city, the way it is printed on its boarding pass.
+export const PlaceCode = ({ location }) => {
+  const { code, city } = placeOf(location);
+  return <span className="place-code" title={city}>{code}</span>;
+};
 
 export const NewTag = () => <span className="badge badge-new" title="Found by the latest job search">NEW</span>;

@@ -3,18 +3,18 @@ import { formatDistanceToNowStrict } from 'date-fns';
 
 // Known sources (lower-case ids from the backend) with a short label and badge colours.
 export const SOURCE_META = {
-  jsearch: { label: 'JSearch', bg: 'rgba(99,102,241, 0.14)', fg: '#a5b4fc' },
-  adzuna: { label: 'Adzuna', bg: 'rgba(34,197,94, 0.14)', fg: '#86efac' },
-  jooble: { label: 'Jooble', bg: 'rgba(245,158,11, 0.14)', fg: '#fcd34d' },
-  ats: { label: 'Career board', bg: 'rgba(14,165,233, 0.14)', fg: '#7dd3fc' },
-  amazon: { label: 'Amazon Jobs', bg: 'rgba(249,115,22, 0.14)', fg: '#fdba74' },
-  greenhouse: { label: 'Greenhouse', bg: 'rgba(16,185,129, 0.14)', fg: '#6ee7b7' },
-  lever: { label: 'Lever', bg: 'rgba(139,92,246, 0.14)', fg: '#c4b5fd' },
-  ashby: { label: 'Ashby', bg: 'rgba(236,72,153, 0.14)', fg: '#f9a8d4' },
-  internshala: { label: 'Internshala', bg: 'rgba(6,182,212, 0.14)', fg: '#67e8f9' },
-  jobspy: { label: 'Indeed/LinkedIn', bg: 'rgba(168,85,247, 0.14)', fg: '#d8b4fe' },
-  make: { label: 'Imported', bg: 'rgba(148,163,184, 0.14)', fg: '#cbd5e1' },
-  unknown: { label: 'Unknown', bg: 'rgba(148,163,184, 0.14)', fg: '#cbd5e1' },
+  jsearch: { label: 'JSearch' },
+  adzuna: { label: 'Adzuna' },
+  jooble: { label: 'Jooble' },
+  ats: { label: 'Career board' },
+  amazon: { label: 'Amazon Jobs' },
+  greenhouse: { label: 'Greenhouse' },
+  lever: { label: 'Lever' },
+  ashby: { label: 'Ashby' },
+  internshala: { label: 'Internshala' },
+  jobspy: { label: 'Indeed/LinkedIn' },
+  make: { label: 'Imported' },
+  unknown: { label: 'Unknown' },
 };
 
 export const sourceKey = (name) => (name || 'unknown').trim().toLowerCase();
@@ -31,7 +31,7 @@ export const atsFromUrl = (url) => {
 export const sourceMeta = (name, url) => {
   const key = sourceKey(name);
   const effective = key === 'ats' ? atsFromUrl(url) || key : key;
-  return SOURCE_META[effective] || { label: name || 'Unknown', bg: 'rgba(148,163,184, 0.14)', fg: '#cbd5e1' };
+  return SOURCE_META[effective] || { label: name || 'Unknown' };
 };
 
 export const sourceLabel = (name) => (SOURCE_META[sourceKey(name)] || { label: name || 'Unknown' }).label;

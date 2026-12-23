@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { GripVertical } from 'lucide-react';
 import { fetchJobs, updateJob } from '../api';
 import { usePipeline, useToast } from '../context/contexts';
-import { CompanyLogo, DecisionBadge, ScoreRing } from '../components/Badges';
+import { DecisionBadge, ScoreCode } from '../components/Badges';
 import { ErrorState, PageLoader } from '../components/Feedback';
 import { timeAgo, TRACKER_STATUSES } from '../lib/format';
 
@@ -108,12 +108,11 @@ const Tracker = () => {
                     onDragEnd={() => { setDragId(null); setOverCol(null); }}>
                     <div className="kanban-top">
                       <GripVertical size={14} className="grip" aria-hidden="true" />
-                      <CompanyLogo name={job.company} size="sm" />
                       <div className="min0 kanban-text">
                         <Link to={`/jobs/${job.id}`} className="kanban-title" draggable={false}>{job.title}</Link>
                         <div className="kanban-company">{[job.company, timeAgo(job.date_found)].filter(Boolean).join(' · ')}</div>
                       </div>
-                      <ScoreRing score={job.score} size={40} stroke={3} />
+                      <ScoreCode score={job.score} size="sm" />
                     </div>
                     <div className="kanban-foot">
                       {job.approval_status && job.approval_status !== 'pending' ? <DecisionBadge status={job.approval_status} /> : <span />}

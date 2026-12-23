@@ -1,17 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Check, Clock, ExternalLink, MapPin, Redo2, X } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { skipJob } from '../api';
-import { useToast } from '../context/contexts';
+import { useScreenJob, useToast } from '../context/contexts';
 import { ApproveDialog } from './ApprovalControls';
-import { CompanyLogo, NewTag, ScoreRing, SourceBadge } from './Badges';
+import { NewTag, PlaceCode, ScoreCode, sourceName } from './Badges';
+import TicketRoute from './TicketRoute';
 import { Spinner } from './Feedback';
-import { formatScore, isTypingTarget, scoreClass, timeAgo } from '../lib/format';
+import { formatScore, isTypingTarget, timeAgo } from '../lib/format';
 
 const PARTS = [['skills', 'Skills'], ['role', 'Role fit'], ['experience', 'Level'], ['preferences', 'Location'], ['freshness', 'Fresh']];
-const EXIT_MS = 260;
-
-const tone = (v) => (v >= 0.75 ? 'good' : v >= 0.45 ? 'mid' : 'bad');
+const EXIT_MS = { left: 280, later: 280, right: 950 };   // approving takes longer: stamp, then tear
 
 // Keeps a stable review order: existing jobs keep their place, newly found ones join the end.
 const mergeOrder = (order, jobs) => {
@@ -43,10 +42,11 @@ const ReviewDeck = ({ jobs, onDecision, newJobIds, emptyState }) => {
   const queue = order.map((id) => byId.get(id)).filter(Boolean);
   const job = queue[0];
   const upNext = queue.slice(1, 4);
+  useScreenJob(job);
 
   const animateOut = (direction, then) => {
     setLeaving(direction);
-    setTimeout(() => { then(); setLeaving(null); }, EXIT_MS);
+    setTimeout(() => { then(); setLeaving(null); }, EXIT_MS[direction]);
   };
 
   const later = () => {
@@ -95,100 +95,70 @@ const ReviewDeck = ({ jobs, onDecision, newJobIds, emptyState }) => {
   const b = job.score_breakdown;
   const matched = b?.matched_skills || [];
   const missing = b?.missing_skills || [];
-  const facts = [job.job_type, job.experience].filter(Boolean);
   const snippet = !b && job.description ? `${job.description.slice(0, 280).trim()}${job.description.length > 280 ? '…' : ''}` : null;
+  const facts = [['Company', job.company], ['Type', job.job_type], ['Level', job.experience], ['Found', timeAgo(job.date_found)],
+    ['Source', sourceName(job)]].filter(([, v]) => v);
 
   return (
     <div className="deck" id="review">
-      <div className="deck-meta">
-        <span><strong>{queue.length}</strong> waiting for your decision</span>
-        {reviewed > 0 && <span className="muted">· {reviewed} reviewed now</span>}
-        <span className="deck-keys" aria-hidden="true"><kbd>A</kbd> approve <kbd>L</kbd> later <kbd>S</kbd> skip</span>
-      </div>
-
-      <div className={`deck-stack${queue.length > 1 ? ' has-more' : ''}`}>
-        <article key={job.id} className={`deck-card${leaving ? ` leaving-${leaving}` : ''}`} aria-live="polite">
-          <div className="deck-head">
-            <CompanyLogo name={job.company} size="lg" />
-            <div className="min0 deck-title-block">
-              <div className="deck-title-row">
-                <h2 className="deck-title"><Link to={`/jobs/${job.id}`}>{job.title}</Link></h2>
-                {newJobIds?.has(job.id) && <NewTag />}
-              </div>
-              <div className="deck-sub">
-                <span className="deck-company">{job.company}</span>
-                {job.location && <span><MapPin size={13} aria-hidden="true" /> {job.location}</span>}
-                {timeAgo(job.date_found) && <span><Clock size={13} aria-hidden="true" /> {timeAgo(job.date_found)}</span>}
-              </div>
-              <div className="chip-row">
-                {facts.map((f) => <span key={f} className="chip">{f}</span>)}
-                <SourceBadge source={job.source} url={job.url} />
-              </div>
-            </div>
-            <ScoreRing score={job.score} size={124} stroke={7} />
+      <article key={job.id} className={`pass${leaving ? ` leaving-${leaving}` : ''}`} aria-live="polite">
+        <div className="pass-main">
+          <div className="pass-title-row">
+            <h2 className="pass-title"><Link to={`/jobs/${job.id}`}>{job.title}</Link></h2>
+            {newJobIds?.has(job.id) && <NewTag />}
           </div>
-
-          {job.match_reason && <p className="deck-reason">{job.match_reason}</p>}
-          {snippet && <p className="deck-snippet">{snippet}</p>}
-
-          {b?.parts && (
-            <div className="deck-parts" aria-label="Score parts">
-              {PARTS.map(([key, label]) => {
-                const v = b.parts[key]?.value;
-                if (v === undefined) return null;
-                return (
-                  <div key={key} className={`deck-part tone-${tone(v)}`} title={b.parts[key]?.detail || label}>
-                    <div className="deck-part-top"><span>{label}</span><span>{Math.round(v * 100)}%</span></div>
-                    <div className="deck-part-bar"><i style={{ width: `${Math.round(v * 100)}%` }} /></div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-
+          <TicketRoute location={job.location} />
+          <dl className="pass-facts">
+            {facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd title={v}>{v}</dd></div>)}
+          </dl>
+          {job.match_reason && <p className="pass-reason">{job.match_reason}</p>}
+          {snippet && <p className="pass-reason muted">{snippet}</p>}
           {(matched.length > 0 || missing.length > 0) && (
-            <div className="deck-skills">
-              {matched.slice(0, 8).map((s) => <span key={`m-${s}`} className="skill skill-have"><Check size={12} aria-hidden="true" />{s}</span>)}
-              {missing.slice(0, 6).map((s) => <span key={`x-${s}`} className="skill skill-miss"><X size={12} aria-hidden="true" />{s}</span>)}
-              {matched.length + missing.length > 14 && <span className="skill">+{matched.length + missing.length - 14} more</span>}
-            </div>
+            <dl className="pass-skills">
+              {matched.length > 0 && <div><dt>You have</dt><dd>{matched.slice(0, 8).join(', ')}{matched.length > 8 ? ` and ${matched.length - 8} more` : ''}</dd></div>}
+              {missing.length > 0 && <div><dt>Missing</dt><dd>{missing.slice(0, 6).join(', ')}{missing.length > 6 ? ` and ${missing.length - 6} more` : ''}</dd></div>}
+            </dl>
           )}
+          <span className="pass-stamp" aria-hidden="true">Approved</span>
+        </div>
 
-          <div className="deck-actions">
-            <button type="button" className="round-action round-skip" onClick={skip} disabled={busy}
-              aria-label="Not interested (S)" title="Not interested: hide it, nothing is sent (S)">
-              {skipping ? <Spinner size={18} label="Saving" /> : <X size={22} />}
-            </button>
-            <button type="button" className="round-action" onClick={later} disabled={busy || queue.length < 2}
-              aria-label="Decide later (L)" title="Decide later: move it to the end of the queue (L)">
-              <Redo2 size={20} />
-            </button>
-            <button type="button" className="btn btn-primary deck-approve" onClick={() => setApproving(job)} disabled={busy}
-              title="See what will happen, then approve (A)">
-              <Check size={18} /> Approve &amp; apply
-            </button>
-            <div className="deck-links">
-              {job.url && (
-                <a href={job.url} target="_blank" rel="noopener noreferrer" className="btn btn-outline btn-sm">
-                  <ExternalLink size={14} /> Posting
-                </a>
-              )}
-              <Link to={`/jobs/${job.id}`} className="btn btn-outline btn-sm">Full details <ArrowRight size={14} /></Link>
-            </div>
-          </div>
-        </article>
+        <div className="pass-stub">
+          <ScoreCode score={job.score} size="lg" />
+          {b?.parts && (
+            <dl className="pass-parts" aria-label="Score parts">
+              {PARTS.map(([key, label]) => (b.parts[key]?.value === undefined ? null : (
+                <div key={key} title={b.parts[key]?.detail || label}><dt>{label}</dt><dd>{Math.round(b.parts[key].value * 100)}%</dd></div>
+              )))}
+            </dl>
+          )}
+          <button type="button" className="btn btn-primary pass-approve" onClick={() => setApproving(job)} disabled={busy}
+            title="See what will happen, then approve (A)">
+            <Check size={18} /> Approve &amp; apply
+          </button>
+        </div>
+      </article>
+
+      <div className="pass-tools">
+        <button type="button" className="word-btn" onClick={skip} disabled={busy} title="Hide it. Nothing is sent.">
+          {skipping && <Spinner size={14} label="Saving" />} Skip <kbd>S</kbd>
+        </button>
+        <button type="button" className="word-btn" onClick={later} disabled={busy || queue.length < 2} title="Move it to the end of the queue">Later <kbd>L</kbd></button>
+        <Link to={`/jobs/${job.id}`} className="word-btn">Full details</Link>
+        {job.url && <a href={job.url} target="_blank" rel="noopener noreferrer" className="word-btn">Open posting</a>}
+        <span className="pass-count muted">{reviewed > 0 ? `${reviewed} reviewed, ` : ''}{queue.length} to go</span>
       </div>
 
       {upNext.length > 0 && (
-        <div className="deck-next">
-          <span className="deck-next-label">Up next</span>
+        <section className="upnext" aria-label="Next tickets">
+          <h2 className="side-title">Next tickets</h2>
           {upNext.map((j) => (
-            <button key={j.id} type="button" className="next-chip" onClick={() => bringForward(j.id)} title={`Review "${j.title}" now`}>
-              <span className={`next-score ${scoreClass(j.score)}`}>{formatScore(j.score)}</span>
-              <span className="min0 next-text"><span className="next-title">{j.title}</span><span className="next-company">{j.company}</span></span>
+            <button key={j.id} type="button" className="slip" onClick={() => bringForward(j.id)} title={`Review "${j.title}" now`}>
+              <PlaceCode location={j.location} />
+              <span className="min0 slip-text"><span className="slip-title">{j.title}</span><span className="slip-sub">{j.company}</span></span>
+              <span className="slip-score">{formatScore(j.score)}</span>
             </button>
           ))}
-        </div>
+        </section>
       )}
 
       {approving && (
