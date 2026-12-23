@@ -31,6 +31,13 @@ export const parseVoiceAnswer = (text) => {
   return null;
 };
 
+// "Skip this job" -> "Skip this job (job #12)" when job 12 is on screen. Only added when the message points at
+// something ("this", "this one") and does not already name a job; "this week" is about time, not a job.
+export const withScreenJob = (text, job) => {
+  const points = /\bthis\b(?!\s+(?:morning|afternoon|evening|week|weekend|month|year|time)\b)/i.test(text);
+  return job && points && !/#\d+|\bjob\s+\d+/i.test(text) ? `${text} (job #${job.id})` : text;
+};
+
 // What to say when the assistant needs approval (the card is read back before anything happens).
 export const approvalSpeech = (actions = []) => {
   const what = actions.map((a) => speakableText([a.title, a.summary].filter(Boolean).join(', '))).join('. Also, ');

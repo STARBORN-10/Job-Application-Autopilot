@@ -115,13 +115,16 @@ const PipelineProvider = ({ children }) => {
     }
   }, [running, starting, notify, poll]);
 
+  // Something else changed a job (the assistant approved or skipped one): reload the lists.
+  const jobsChanged = useCallback(() => setJobsVersion((v) => v + 1), []);
+
   const cooldownLeft = Math.max(0, Math.ceil((cooldownUntil - now) / 1000));
   const progress = status?.progress || null;
   const newJobIds = useMemo(() => new Set(progress?.new_job_ids || []), [progress?.new_job_ids]);
 
   const value = useMemo(() => ({
-    status, progress, running, starting, start, cooldownLeft, jobsVersion, newJobIds, loadError, refresh: poll, watchedRunId,
-  }), [status, progress, running, starting, start, cooldownLeft, jobsVersion, newJobIds, loadError, poll, watchedRunId]);
+    status, progress, running, starting, start, cooldownLeft, jobsVersion, newJobIds, loadError, refresh: poll, watchedRunId, jobsChanged,
+  }), [status, progress, running, starting, start, cooldownLeft, jobsVersion, newJobIds, loadError, poll, watchedRunId, jobsChanged]);
 
   return <PipelineContext.Provider value={value}>{children}</PipelineContext.Provider>;
 };
