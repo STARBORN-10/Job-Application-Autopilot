@@ -1,10 +1,12 @@
 import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Link } from 'react-router-dom';
-import TopNav from './components/TopNav';
+import SiteNav from './components/SiteNav';
+import AssistantDock from './components/assistant/AssistantDock';
 import BackendBanner from './components/BackendBanner';
 import ToastProvider from './context/ToastProvider';
 import AuthProvider from './context/AuthProvider';
 import PipelineProvider from './context/PipelineProvider';
+import AssistantProvider from './context/AssistantProvider';
 import Dashboard from './pages/Dashboard';
 import JobListings from './pages/JobListings';
 import JobDetails from './pages/JobDetails';
@@ -30,8 +32,9 @@ function App() {
       <ToastProvider>
         <AuthProvider>
         <PipelineProvider>
+        <AssistantProvider>
           <div className="app-shell">
-            <TopNav />
+            <SiteNav />
             <main className="main-content" id="main">
               <BackendBanner />
               <Routes>
@@ -48,7 +51,9 @@ function App() {
                 <Route path="*" element={<NotFound />} />
               </Routes>
             </main>
+            <AssistantDock />
           </div>
+        </AssistantProvider>
         </PipelineProvider>
         </AuthProvider>
       </ToastProvider>
