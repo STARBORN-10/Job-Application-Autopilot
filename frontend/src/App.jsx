@@ -1,5 +1,6 @@
 import React from 'react';
-import { BrowserRouter as Router, Routes, Route, Link } from 'react-router-dom';
+import './index.css';   // first, so a page's own styles can build on it
+import { BrowserRouter as Router, Routes, Route, Link, Navigate } from 'react-router-dom';
 import SiteNav from './components/SiteNav';
 import AssistantDock from './components/assistant/AssistantDock';
 import BackendBanner from './components/BackendBanner';
@@ -17,7 +18,6 @@ import ResumeManager from './pages/ResumeManager';
 import Applications from './pages/Applications';
 import Profile from './pages/Profile';
 import Assistant from './pages/Assistant';
-import './index.css';
 
 const NotFound = () => (
   <div className="card empty-state">
@@ -48,6 +48,8 @@ function App() {
                 <Route path="/resumes" element={<ResumeManager />} />
                 <Route path="/settings" element={<Settings />} />
                 <Route path="/profile" element={<Profile />} />
+                <Route path="/signin" element={<Navigate to="/" replace />} />
+                <Route path="/register" element={<Navigate to="/" replace />} />
                 <Route path="*" element={<NotFound />} />
               </Routes>
             </main>

@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { AuthContext, useToast } from './contexts';
 import {
   SESSION_EXPIRED_EVENT, fetchAuthConfig, fetchMe, forgetToken, getToken, loginUser, registerUser, rememberToken,
 } from '../api';
 import { ErrorState, Spinner } from '../components/Feedback';
 import AuthPage from '../pages/Auth';
+import Landing from '../pages/Landing';
 
 const RETRY_SECONDS = 8;
 
@@ -13,8 +15,10 @@ const RETRY_SECONDS = 8;
 // so switching accounts never shows the previous person's data.
 const AuthProvider = ({ children }) => {
   const { notify } = useToast();
+  const { pathname } = useLocation();
   const [state, setState] = useState({ status: 'loading', config: null, user: null, error: null });
   const [attempt, setAttempt] = useState(0);
+  const [expired, setExpired] = useState(false);   // the session ended by itself: ask to sign in, not the landing page
 
   const load = useCallback(async () => {
     try {
@@ -52,6 +56,7 @@ const AuthProvider = ({ children }) => {
   // The server ended the session (expired, password changed elsewhere, account deleted).
   useEffect(() => {
     const onExpired = () => {
+      setExpired(true);
       setState((s) => (s.user ? { ...s, user: null } : s));
       notify({ type: 'info', title: 'Please sign in again', message: 'Your session ended.' });
     };
@@ -61,6 +66,7 @@ const AuthProvider = ({ children }) => {
 
   const startSession = useCallback((session) => {
     rememberToken(session.token);
+    setExpired(false);
     setState((s) => ({ ...s, user: session.user, config: s.config ? { ...s.config, first_account: false } : s.config }));
   }, []);
 
@@ -75,8 +81,13 @@ const AuthProvider = ({ children }) => {
     adoptSession: startSession,   // after a password change the server returns a fresh token
   }), [state.config, state.user, startSession]);
 
+  // Signed-out visitors get the landing page at once, even while a free host is still waking up.
+  const showLanding = pathname === '/' && !expired && !state.user && !getToken() && (!state.config || value.accountsOn);
+
   let body;
-  if (state.status === 'loading') {
+  if (showLanding) {
+    body = <Landing config={state.config} />;
+  } else if (state.status === 'loading') {
     body = (
       <div className="auth-page">
         <div className="auth-card card center-text">
@@ -95,7 +106,7 @@ const AuthProvider = ({ children }) => {
       </div>
     );
   } else if (value.accountsOn && !state.user) {
-    body = <AuthPage />;
+    body = <AuthPage key={pathname} initialMode={pathname === '/register' ? 'register' : 'login'} />;
   } else {
     body = children;
   }

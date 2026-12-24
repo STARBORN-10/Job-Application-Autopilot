@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { AlertCircle, Eye, EyeOff, LogIn, UserPlus } from 'lucide-react';
 import { useAuth } from '../context/contexts';
 import BrandGlyph from '../components/BrandGlyph';
@@ -8,10 +9,10 @@ const EMAIL_RE = /^[^@\s]{1,64}@[^@\s]{1,255}\.[^@\s]{2,}$/;
 const MIN_PASSWORD = 8;
 
 // Sign in / create account. Shown instead of the app until the visitor is signed in.
-const AuthPage = () => {
+const AuthPage = ({ initialMode = 'login' }) => {
   const { config, login, register } = useAuth();
   const canRegister = Boolean(config?.signup_open);
-  const [mode, setMode] = useState('login');
+  const [mode, setMode] = useState(initialMode === 'register' && canRegister ? 'register' : 'login');
   const [form, setForm] = useState({ name: '', email: '', password: '', confirm: '', code: '' });
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -52,7 +53,7 @@ const AuthPage = () => {
   return (
     <div className="auth-page">
       <div className="auth-card card">
-        <div className="auth-brand"><span className="brand-mark" aria-hidden="true"><BrandGlyph /></span> <span>Autopilot</span></div>
+        <Link to="/" className="auth-brand" aria-label="Autopilot home"><BrandGlyph size={22} /> <span>Autopilot</span></Link>
         <h1 className="auth-title">{registering ? 'Create your account' : 'Welcome back'}</h1>
         <p className="muted auth-sub">
           {registering
