@@ -35,7 +35,7 @@ export const ApplicationRecord = ({ a, job }) => {
       </div>
       <p className="app-outcome">{a.outcome}</p>
       {a.method === 'email' && p.to && (
-        <p className="small muted">To {p.to} · Subject "{p.subject}" · Attachment: {p.attachment || 'none'}</p>
+        <p className="small muted">To {p.to}, subject "{p.subject}". Attachment: {p.attachment || 'none'}.</p>
       )}
       {a.method === 'autofill' && (p.filled || p.unfilled_required) && (
         <div className="small autofill-report">

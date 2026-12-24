@@ -83,7 +83,7 @@ const Applications = () => {
       <DryRunBanner config={config} />
       {config && (
         <p className="small muted">
-          E-mails today: {config.emails_today}/{config.daily_cap} · SMTP {config.smtp_configured ? 'configured' : 'not configured'}
+          E-mails today: {config.emails_today}/{config.daily_cap}. SMTP is {config.smtp_configured ? 'configured' : 'not configured'}.
         </p>
       )}
       {error && <ErrorState title="Could not load applications" message={error} onRetry={() => setReload((n) => n + 1)} />}
