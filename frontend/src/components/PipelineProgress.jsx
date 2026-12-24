@@ -15,7 +15,7 @@ const ORDER = ['starting', ...STEPS.map(([k]) => k), 'done'];
 
 const SourceState = ({ s }) => {
   if (s.state === 'running') return <span className="src-state src-running"><Spinner size={14} label="Running" /> searching...</span>;
-  if (s.state === 'done') return <span className="src-state src-done"><CheckCircle2 size={15} /> {s.count} job{s.count === 1 ? '' : 's'}{s.seconds != null ? ` · ${s.seconds}s` : ''}</span>;
+  if (s.state === 'done') return <span className="src-state src-done"><CheckCircle2 size={15} /> {s.count} job{s.count === 1 ? '' : 's'}{s.seconds != null ? ` in ${s.seconds}s` : ''}</span>;
   if (s.state === 'failed') return <span className="src-state src-failed"><XCircle size={15} /> failed</span>;
   if (s.state === 'skipped') return <span className="src-state src-skipped"><MinusCircle size={15} /> skipped</span>;
   return <span className="src-state src-waiting"><Clock size={15} /> waiting</span>;
@@ -99,7 +99,7 @@ const PipelineProgress = ({ compact = false }) => {
         <div className="run-title">
           {running ? <Spinner size={18} label="Searching" /> : failed ? <XCircle size={20} /> : <Sparkles size={20} />}
           <strong>{running ? 'Searching for jobs...' : failed ? 'Job search failed' : 'Job search finished'}</strong>
-          <span className="muted">· {formatDuration(p.elapsed_seconds)}</span>
+          <span className="muted">{formatDuration(p.elapsed_seconds)}</span>
         </div>
         <div className="run-new" title="New jobs saved by this run">
           <span className="run-new-count">{p.saved || 0}</span> new job{p.saved === 1 ? '' : 's'}
@@ -112,7 +112,7 @@ const PipelineProgress = ({ compact = false }) => {
       </div>
 
       <div className="progress-track" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)}>
-        <div className={`progress-fill${failed ? ' progress-failed' : ''}`} style={{ width: `${Math.max(3, pct)}%` }} />
+        <div className={`progress-fill${failed ? ' progress-failed' : ''}`} style={{ transform: `scaleX(${Math.max(3, pct) / 100})` }} />
       </div>
       {!compact && <Stepper stage={p.stage} failed={failed} />}
 
