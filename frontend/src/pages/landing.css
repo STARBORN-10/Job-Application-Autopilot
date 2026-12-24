@@ -1,0 +1,87 @@
+/* Hallmark · shape: Marquee Hero · genre: atmospheric · theme: Refract (deal 3/3, seed light-calm-trustworthy-job-38bc·81a6413d·2026-12-24·r0) · draw: ecdb3b (hero swapped to Poster: the owner asked for a figure as the background) · redesign: full
+ * hero: Poster · nav: edge-aligned, wordmark and sign in · footer: a mast over the links · signature: a resume folded into a paper plane, flying in the hero · imagery: screenshots 2 (demo data) · refract: water/pool, drawn as sky
+ * axes: light/grotesk-sans/cool · posture: restrained · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H5 E4 S4 R4 V4 · weakest: S, a sky could sell anything; the plane carries the printed lines of a resume and the page shows the real screens */
+.landing { --lp-display: clamp(3rem, 6.4vw, 6rem); --lp-section: clamp(2.2rem, 3.9vw, 3.5rem); --lp-title: 1.55rem; --lp-lead: clamp(1.1rem, 1.5vw, 1.32rem); --lp-gap: clamp(5rem, 10vw, 9.5rem); --lp-gutter: clamp(1.25rem, 4.5vw, 4rem); }
+.lp-wrap { width: 100%; max-width: 1440px; margin-inline: auto; padding-inline: var(--lp-gutter); }
+.landing h1 { font-size: var(--lp-display); max-width: 9.5ch; line-height: 0.98; }
+.landing h2 { font-size: var(--lp-section); max-width: 17ch; line-height: 1.04; }
+.lp-head p, .lp-lead p, .lp-close p { font-size: var(--lp-lead); line-height: 1.45; color: var(--color-ink-2); max-width: 44ch; margin-top: var(--space-lg); }
+.lp-btn { min-height: 52px; padding-inline: var(--space-lg); }
+.lp-skip { position: absolute; left: var(--space-md); top: -6rem; z-index: var(--z-toast); padding: var(--space-xs) var(--space-md); background: var(--color-ink); color: var(--color-paper); border-radius: var(--radius-inner); }
+.lp-skip:focus-visible { top: var(--space-md); }
+
+.lp-hero { position: relative; min-height: max(620px, 100dvh); display: flex; flex-direction: column; overflow: clip; }
+.sky { position: absolute; inset: 0; background: linear-gradient(200deg, var(--color-shade-2), var(--color-shade) 45%, var(--color-light)); }
+.sky canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* The light fades to plain paper under the words and at the foot of the screen. */
+.sky::after { content: ''; position: absolute; inset: 0; z-index: 1; background: linear-gradient(to right, var(--color-paper) 24%, transparent 60%), linear-gradient(to top, var(--color-paper), transparent 20%); }
+.sky-plane { z-index: 2; }
+.lp-nav, .lp-lead { position: relative; z-index: 3; }
+.lp-nav { display: flex; align-items: center; justify-content: space-between; min-height: 80px; }
+.lp-nav .brand { font-size: 1.5rem; }
+.lp-links { display: flex; align-items: center; gap: var(--space-2xs); }
+.lp-links .navword { min-height: 44px; color: var(--color-ink); }
+.lp-links .lp-signin { background: var(--color-light); box-shadow: var(--shadow-card); padding-inline: 1.25rem; }
+.lp-links .lp-signin:hover { background: var(--color-accent-soft); }
+.lp-lead { flex: 1; display: flex; flex-direction: column; justify-content: center; padding-bottom: 5.5rem; }
+.lp-lead p { max-width: 32ch; }
+.lp-actions { display: flex; flex-wrap: wrap; gap: var(--space-sm); margin-top: var(--space-xl); }
+.sky-pause { position: absolute; right: var(--lp-gutter); bottom: var(--space-lg); z-index: 4; min-height: 44px; padding: 0 var(--space-md); border: 0; border-radius: var(--radius-pill); background: var(--color-light); color: var(--color-ink-2); font: 500 var(--text-sm)/1 var(--font-body); cursor: pointer; }
+.sky-pause:hover { background: var(--color-accent-soft); color: var(--color-ink); }
+
+.lp-review { padding-top: var(--space-2xl); }
+.lp-review .lp-head { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--gap-columns); align-items: end; margin-bottom: var(--space-2xl); }
+.lp-review .lp-head p { margin: 0; }
+.shot { width: 100%; height: auto; border-radius: var(--radius-card); box-shadow: 0 0 0 1px var(--color-rule), var(--shadow-cast); background: var(--color-paper); }
+
+.lp-score { padding-top: var(--lp-gap); }
+.lp-score dl { display: grid; grid-template-columns: 40fr 24fr 20fr 20fr 18fr; margin-top: var(--space-2xl); }
+.lp-score dl > div { display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: 0; padding: 0 var(--space-lg); border-left: 1px solid var(--color-rule); min-width: 0; }
+.lp-score dl > :first-child { padding-left: 0; border-left: 0; }
+.lp-score dt { font-weight: 500; font-size: 1.15rem; grid-row: 2; margin-top: var(--space-md); }
+.lp-weight { grid-row: 1; align-self: end; font-family: var(--font-display); font-weight: 300; font-size: clamp(3rem, 5vw, 4.75rem); line-height: 1; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
+.lp-score dl > :first-child .lp-weight { font-size: clamp(5rem, 12vw, 11.5rem); line-height: 0.8; }
+.lp-weight small { font-size: 0.42em; letter-spacing: 0; margin-left: 0.06em; }
+.lp-line { grid-row: 3; color: var(--color-ink-2); margin-top: var(--space-2xs); max-width: 26ch; }
+.lp-note { margin-top: var(--space-2xl); color: var(--color-muted); }
+
+.lp-band { margin-top: var(--lp-gap); padding-block: clamp(4rem, 8vw, 7.5rem); background: var(--color-paper-2); }
+.lp-sources { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--space-3xl); }
+.lp-sources ul { list-style: none; }
+.lp-sources li { padding-block: var(--space-lg); border-top: 1px solid var(--color-rule); }
+.lp-sources li:last-child { border-bottom: 1px solid var(--color-rule); }
+.lp-sources h3 { max-width: none; font-family: var(--font-body); font-size: var(--text-md); font-weight: 400; letter-spacing: 0; color: var(--color-muted); }
+.lp-sources li p { font-family: var(--font-display); font-size: clamp(1.35rem, 2.2vw, 2rem); line-height: 1.2; letter-spacing: -0.02em; margin-top: var(--space-xs); max-width: none; }
+
+.lp-tracker { padding-top: var(--lp-gap); display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); gap: var(--space-2xl); align-items: center; }
+.lp-tracker h2 { font-size: clamp(2.2rem, 3.2vw, 2.9rem); }
+
+.lp-close { margin-top: var(--lp-gap); padding-block: clamp(5rem, 11vw, 10rem); background: linear-gradient(195deg, var(--color-shade), var(--color-accent-soft) 60%, var(--color-paper)); }
+.lp-close h2 { font-size: var(--lp-display); max-width: 17ch; line-height: 0.98; }
+.lp-close .btn { margin-top: var(--space-xl); }
+
+.lp-foot { padding-block: var(--space-2xl) var(--space-xl); display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: var(--space-xl); }
+.lp-mast { display: inline-flex; align-items: center; gap: var(--space-md); font-family: var(--font-display); font-size: clamp(2.8rem, 6vw, 5rem); letter-spacing: -0.04em; line-height: 1; }
+.lp-mast svg { color: var(--color-accent); }
+.lp-foot nav { display: flex; flex-wrap: wrap; gap: 0 var(--space-lg); }
+.lp-foot nav a { display: inline-flex; align-items: center; min-height: 44px; color: var(--color-ink-2); }
+.lp-foot nav a:hover { color: var(--color-accent); }
+
+@media (max-width: 60rem) {
+  .lp-review .lp-head, .lp-sources, .lp-tracker { grid-template-columns: minmax(0, 1fr); gap: var(--space-xl); }
+  .lp-tracker .lp-head { order: -1; }
+  .lp-score dl { grid-template-columns: minmax(0, 1fr); }
+  .lp-score dl > div, .lp-score dl > :first-child { grid-row: auto; grid-template-rows: auto auto; grid-template-columns: 6.5rem minmax(0, 1fr); column-gap: var(--space-md); padding: var(--space-md) 0; border-left: 0; border-top: 1px solid var(--color-rule); }
+  .lp-weight { grid-row: 1 / 3; align-self: center; font-size: 3rem; }
+  .lp-score dl > :first-child .lp-weight { font-size: 4rem; line-height: 1; }
+  .lp-score dt { grid-area: 1 / 2; margin: 0; }
+  .lp-line { grid-area: 2 / 2; max-width: none; }
+}
+@media (max-width: 47.5rem) {
+  .lp-wide { display: none; }
+  .lp-lead { justify-content: flex-start; padding: var(--space-lg) var(--lp-gutter) 21rem; }
+  .sky::after { background: linear-gradient(to bottom, var(--color-paper) 46%, transparent 68%), linear-gradient(to top, var(--color-paper), transparent 14%); }
+  .sky-pause { bottom: var(--space-sm); }
+}
+@media (prefers-reduced-motion: reduce) { .sky-pause { display: none; } }
