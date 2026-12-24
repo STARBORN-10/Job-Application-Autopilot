@@ -49,7 +49,7 @@ const AccountCard = ({ user }) => {
         </div>
         <p className="muted small" style={{ margin: '0 0 0.9rem' }}>
           Member since {user.created_at ? formatDate(user.created_at) : 'today'}
-          {user.is_owner && ' · You are the owner of this server (you can send real e-mail applications through its mail account).'}
+          {user.is_owner && ' You are the owner of this server (you can send real e-mail applications through its mail account).'}
         </p>
         <button type="submit" className="btn btn-primary" disabled={saving || name === (user.name || '')}>
           {saving ? <Spinner size={14} label="Saving" /> : <Save size={15} />} {saving ? 'Saving...' : 'Save name'}

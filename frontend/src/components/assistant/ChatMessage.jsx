@@ -49,7 +49,7 @@ const JobResults = ({ jobs }) => (
         <ScoreBadge score={job.score} size="sm" />
         <div className="min0">
           <Link to={`/jobs/${job.id}`} className="chat-job-title">#{job.id} {job.title}</Link>
-          <div className="small muted chat-job-meta">{[job.company, job.location].filter(Boolean).join(' · ')}</div>
+          <div className="small muted chat-job-meta">{[job.company, job.location].filter(Boolean).join(', ')}</div>
         </div>
       </li>
     ))}

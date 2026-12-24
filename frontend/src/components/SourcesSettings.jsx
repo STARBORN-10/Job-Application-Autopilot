@@ -157,7 +157,7 @@ const SourcesSettings = () => {
             </button>
           </div>
         ))}
-        <div style={{ display: 'flex', gap: '0.75rem', marginTop: '0.75rem' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', marginTop: '0.75rem' }}>
           <button type="button" className="btn btn-outline" style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}
             onClick={() => setCompanies((prev) => [...prev, { provider: 'greenhouse', token: '', name: '' }])}>
             <Plus size={14} /> Add company
