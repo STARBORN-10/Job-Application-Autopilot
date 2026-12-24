@@ -110,7 +110,7 @@ const Tracker = () => {
                       <GripVertical size={14} className="grip" aria-hidden="true" />
                       <div className="min0 kanban-text">
                         <Link to={`/jobs/${job.id}`} className="kanban-title" draggable={false}>{job.title}</Link>
-                        <div className="kanban-company">{[job.company, timeAgo(job.date_found)].filter(Boolean).join(' · ')}</div>
+                        <div className="kanban-company">{job.company}{timeAgo(job.date_found) && <span className="kanban-when">{timeAgo(job.date_found)}</span>}</div>
                       </div>
                       <ScoreCode score={job.score} size="sm" />
                     </div>
