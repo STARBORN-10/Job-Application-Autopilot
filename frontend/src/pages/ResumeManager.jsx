@@ -136,7 +136,7 @@ const UploadCard = ({ onUploaded }) => {
             textAlign: 'center',
             cursor: 'pointer',
             transition: 'border-color 0.2s ease, background-color 0.2s ease',
-            backgroundColor: dragging ? 'rgba(192,252,1,0.05)' : file ? 'rgba(16,185,129,0.04)' : 'transparent',
+            backgroundColor: dragging ? 'var(--sky-soft)' : file ? 'var(--success-soft)' : 'transparent',
           }}
         >
           <input
@@ -164,7 +164,7 @@ const UploadCard = ({ onUploaded }) => {
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem' }}>
               <FileText size={36} color="var(--text-muted)" />
               <span style={{ fontWeight: 600, color: 'var(--text-main)' }}>Drop your PDF here or click to browse</span>
-              <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Max 10 MB · PDF only</span>
+              <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>PDF only, up to 10 MB</span>
             </div>
           )}
         </div>
@@ -384,7 +384,7 @@ const ResumeRow = ({ resume, onDelete, onReplace, onRoleChange, onActivate, onVi
         alignItems: 'flex-start',
         gap: '0.75rem',
         padding: '1.25rem',
-        borderLeft: resume.is_active ? '4px solid var(--success)' : '1px solid var(--border)',
+        borderColor: resume.is_active ? 'var(--success)' : 'var(--border)',
       }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', width: '100%', flexWrap: 'wrap', gap: '0.75rem' }}>
@@ -392,7 +392,7 @@ const ResumeRow = ({ resume, onDelete, onReplace, onRoleChange, onActivate, onVi
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flex: '1 1 200px', minWidth: 0 }}>
           <div style={{
             width: 44, height: 44, flexShrink: 0,
-            background: resume.is_active ? 'rgba(16,185,129,0.1)' : 'rgba(192,252,1,0.1)',
+            background: resume.is_active ? 'var(--success-soft)' : 'var(--sky-soft)',
             borderRadius: 'var(--radius-md)',
             display: 'flex', alignItems: 'center', justifyContent: 'center'
           }}>
@@ -414,7 +414,7 @@ const ResumeRow = ({ resume, onDelete, onReplace, onRoleChange, onActivate, onVi
               )}
             </div>
             <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
-              {formatBytes(resume.file_size)} · Uploaded {formatDate(resume.uploaded_at)}
+              {formatBytes(resume.file_size)}, uploaded {formatDate(resume.uploaded_at)}
             </div>
           </div>
         </div>
@@ -428,7 +428,7 @@ const ResumeRow = ({ resume, onDelete, onReplace, onRoleChange, onActivate, onVi
               onClick={handleActivate}
               disabled={activating}
               title="Set as active resume for matching"
-              style={{ padding: '0.4rem 0.65rem', fontSize: '0.8rem', color: 'var(--success)', borderColor: 'rgba(16,185,129,0.3)', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
+              style={{ padding: '0.4rem 0.65rem', fontSize: '0.8rem', color: 'var(--success)', borderColor: 'var(--success)', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
             >
               {activating ? <span className="spinner" style={{ width: 13, height: 13, borderWidth: 2 }} /> : <Star size={13} />}
               {activating ? 'Activating…' : 'Set Active'}
@@ -478,7 +478,7 @@ const ResumeRow = ({ resume, onDelete, onReplace, onRoleChange, onActivate, onVi
             onClick={handleDelete}
             disabled={deleting}
             title="Delete resume"
-            style={{ padding: '0.4rem 0.65rem', fontSize: '0.8rem', backgroundColor: 'rgba(239,68,68,0.08)', color: 'var(--danger)', border: '1px solid rgba(239,68,68,0.2)', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
+            style={{ padding: '0.4rem 0.65rem', fontSize: '0.8rem', backgroundColor: 'var(--danger-soft)', color: 'var(--danger)', border: '1px solid var(--danger)', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
           >
             {deleting ? <span className="spinner" style={{ width: 13, height: 13, borderWidth: 2 }} /> : <Trash2 size={13} />}
             {deleting ? 'Deleting…' : 'Delete'}
@@ -694,7 +694,7 @@ const ResumeManager = () => {
         <div style={{
           position: 'fixed',
           inset: 0,
-          backgroundColor: 'rgba(0,0,0,0.5)',
+          backgroundColor: 'var(--scrim)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
@@ -706,7 +706,7 @@ const ResumeManager = () => {
               <div>
                 <h3 style={{ margin: 0, fontSize: '1.1rem' }}>Extracted Resume Text</h3>
                 <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
-                  {previewResume.filename} · Role: <strong>{previewResume.target_role}</strong>
+                  {previewResume.filename}, role: <strong>{previewResume.target_role}</strong>
                 </div>
               </div>
               <button
