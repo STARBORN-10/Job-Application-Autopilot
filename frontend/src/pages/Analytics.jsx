@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { fetchAnalytics, fetchSourcesSummary } from '../api';
 import { ErrorState, PageLoader } from '../components/Feedback';
 import { sourceKey, sourceLabel } from '../lib/format';
-import { Briefcase, Star, Send, TrendingUp } from 'lucide-react';
 
 const STATUS_COLORS = {
   'To Apply': 'var(--fill-mid)',
@@ -12,7 +11,7 @@ const STATUS_COLORS = {
   Rejected: 'var(--fill-bad)',
 };
 
-const BAR_TRACK = { background: 'var(--border)', height: 8, overflow: 'hidden', flex: 1 };
+const BAR_TRACK = { background: 'var(--border)', height: 10, borderRadius: 5, overflow: 'hidden', flex: 1 };
 
 // Horizontal bar list: [{label, count}] -> proportional bars.
 const BarList = ({ rows, colorFor }) => {
@@ -24,8 +23,8 @@ const BarList = ({ rows, colorFor }) => {
           <div className="bar-label" title={r.label}>{r.label}</div>
           <div style={BAR_TRACK}>
             <div style={{
-              width: `${(r.count / max) * 100}%`, height: '100%',
-              background: colorFor ? colorFor(r.label) : 'var(--fill-info)', transition: 'width 0.3s ease',
+              width: '100%', height: '100%', transformOrigin: 'left', transform: `scaleX(${r.count / max})`, borderRadius: 'inherit',
+              background: colorFor ? colorFor(r.label) : 'var(--fill-info)', transition: 'transform 420ms var(--ease)',
             }} />
           </div>
           <div style={{ width: 32, textAlign: 'right', fontWeight: 600, fontSize: '0.9rem' }}>{r.count}</div>
@@ -40,14 +39,14 @@ const Timeline = ({ points }) => {
   const max = Math.max(1, ...points.map(p => p.count));
   return (
     <div>
-      <div style={{ display: 'flex', alignItems: 'flex-end', gap: 3, height: 120 }}>
+      <div style={{ display: 'flex', alignItems: 'flex-end', gap: 3, height: 180 }}>
         {points.map(p => (
           <div
             key={p.date}
             title={`${p.date}: ${p.count} job${p.count === 1 ? '' : 's'}`}
             style={{
               flex: 1, minHeight: 2, height: `${(p.count / max) * 100}%`,
-              background: p.count ? 'var(--fill-info)' : 'var(--border)', borderRadius: '3px 3px 0 0',
+              background: p.count ? 'var(--fill-info)' : 'var(--border)', borderRadius: '6px 6px 0 0',
             }}
           />
         ))}
@@ -91,13 +90,10 @@ const Analytics = () => {
     return <PageLoader label="Loading analytics" />;
   }
 
-  const stat = (label, value, Icon, color) => (
+  const stat = (label, value) => (
     <div className="card stat-card">
       <div className="stat-label">{label}</div>
-      <div className="stat-value" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-        <Icon size={20} color={color} />
-        {value}
-      </div>
+      <div className="stat-value">{value}</div>
     </div>
   );
 
@@ -123,10 +119,10 @@ const Analytics = () => {
       {error && <ErrorState title="Could not refresh analytics" message={error} compact onRetry={() => setReload((n) => n + 1)} />}
 
       <div className="grid-stats">
-        {stat('Jobs found', data.total_jobs, Briefcase, 'var(--text-muted)')}
-        {stat('Average score', data.average_score, Star, 'var(--text-muted)')}
-        {stat('Application rate', `${data.application_rate}%`, Send, 'var(--text-muted)')}
-        {stat('Interview rate', `${data.interview_rate}%`, TrendingUp, 'var(--text-muted)')}
+        {stat('Jobs found', data.total_jobs)}
+        {stat('Average score', data.average_score)}
+        {stat('Application rate', `${data.application_rate}%`)}
+        {stat('Interview rate', `${data.interview_rate}%`)}
       </div>
 
       {data.total_jobs === 0 ? (
