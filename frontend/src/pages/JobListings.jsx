@@ -8,9 +8,9 @@ import FindJobsButton from '../components/FindJobsButton';
 import PipelineProgress from '../components/PipelineProgress';
 import ApprovalControls from '../components/ApprovalControls';
 import ScoreBreakdown from '../components/ScoreBreakdown';
-import { AlsoFoundOn, DecisionBadge, NewTag, PlaceCode, ScoreCode, SourceBadge, StatusBadge } from '../components/Badges';
+import { AlsoFoundOn, DecisionBadge, NewTag, PlaceName, ScoreCode, SourceBadge, StatusBadge } from '../components/Badges';
 import { ErrorState, PageLoader, Spinner } from '../components/Feedback';
-import TicketRoute from '../components/TicketRoute';
+import PlaceLine from '../components/PlaceLine';
 import { isTypingTarget, parseDate, sourceKey, sourceLabel, timeAgo, TRACKER_STATUSES } from '../lib/format';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -42,11 +42,11 @@ const useMedia = (query) => {
 const JobRow = ({ job, selected, isNew, onOpen }) => (
   <button type="button" className={`job-row${selected ? ' selected' : ''}${isNew ? ' is-new' : ''}`} onClick={() => onOpen(job)}
     aria-current={selected ? 'true' : undefined} data-job={job.id}>
-    <PlaceCode location={job.location} />
     <span className="min0 job-row-main">
       <span className="job-row-title">{job.title}</span>
-      <span className="job-row-sub">{[job.company, timeAgo(job.date_found)].filter(Boolean).join(' · ')}</span>
+      <span className="job-row-sub">{job.company}, <PlaceName location={job.location} /></span>
       <span className="job-row-tags">
+        {timeAgo(job.date_found) && <span className="badge badge-neutral">{timeAgo(job.date_found)}</span>}
         {isNew && <NewTag />}
         {job.approval_status && job.approval_status !== 'pending' && <DecisionBadge status={job.approval_status} />}
         {job.status && job.status !== 'To Apply' && <StatusBadge status={job.status} />}
@@ -80,6 +80,7 @@ const JobPreview = ({ job, isNew, onChange }) => {
             <span className="deck-company">{job.company}</span>
             {timeAgo(job.date_found) && <span>{timeAgo(job.date_found)}</span>}
           </div>
+          <PlaceLine location={job.location} />
           <div className="chip-row">
             {[job.job_type, job.experience].filter(Boolean).map((f) => <span key={f}>{f}</span>)}
             <SourceBadge source={job.source} url={job.url} />
@@ -89,8 +90,6 @@ const JobPreview = ({ job, isNew, onChange }) => {
         </div>
         <ScoreCode score={job.score} />
       </div>
-
-      <TicketRoute location={job.location} />
 
       <div className="preview-actions">
         <ApprovalControls job={job} size="sm" onChange={(updated) => updated && onChange(updated)} />
@@ -284,7 +283,7 @@ const JobListings = () => {
         </label>
         <button type="button" className={`btn btn-outline btn-sm filter-toggle${showAdvanced || advancedActive ? ' on' : ''}`}
           onClick={() => setShowAdvanced((v) => !v)} aria-expanded={showAdvanced}>
-          <SlidersHorizontal size={14} /> Filters{advancedActive ? ` · ${advancedActive}` : ''}
+          <SlidersHorizontal size={14} /> Filters{advancedActive ? ` (${advancedActive})` : ''}
         </button>
         {active > 0 && (
           <button type="button" className="link-btn" onClick={() => { setF(DEFAULTS); setShown(PAGE); }}>

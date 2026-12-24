@@ -4,13 +4,13 @@ import { Check } from 'lucide-react';
 import { skipJob } from '../api';
 import { useScreenJob, useToast } from '../context/contexts';
 import { ApproveDialog } from './ApprovalControls';
-import { NewTag, PlaceCode, ScoreCode, sourceName } from './Badges';
-import TicketRoute from './TicketRoute';
+import { NewTag, PlaceName, ScoreCode, sourceName } from './Badges';
+import PlaceLine from './PlaceLine';
 import { Spinner } from './Feedback';
 import { formatScore, isTypingTarget, timeAgo } from '../lib/format';
 
 const PARTS = [['skills', 'Skills'], ['role', 'Role fit'], ['experience', 'Level'], ['preferences', 'Location'], ['freshness', 'Fresh']];
-const EXIT_MS = { left: 280, later: 280, right: 950 };   // approving takes longer: stamp, then tear
+const EXIT_MS = { left: 280, later: 280, right: 640 };   // approving takes longer: confirmed, then it flies off
 
 // Keeps a stable review order: existing jobs keep their place, newly found ones join the end.
 const mergeOrder = (order, jobs) => {
@@ -100,14 +100,15 @@ const ReviewDeck = ({ jobs, onDecision, newJobIds, emptyState }) => {
     ['Source', sourceName(job)]].filter(([, v]) => v);
 
   return (
-    <div className="deck" id="review">
+    <div className={`deck${upNext.length ? ' deck-split' : ''}`} id="review">
+      <div className="deck-lead min0">
       <article key={job.id} className={`pass${leaving ? ` leaving-${leaving}` : ''}`} aria-live="polite">
         <div className="pass-main">
           <div className="pass-title-row">
             <h2 className="pass-title"><Link to={`/jobs/${job.id}`}>{job.title}</Link></h2>
             {newJobIds?.has(job.id) && <NewTag />}
           </div>
-          <TicketRoute location={job.location} />
+          <PlaceLine location={job.location} />
           <dl className="pass-facts">
             {facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd title={v}>{v}</dd></div>)}
           </dl>
@@ -147,14 +148,14 @@ const ReviewDeck = ({ jobs, onDecision, newJobIds, emptyState }) => {
         {job.url && <a href={job.url} target="_blank" rel="noopener noreferrer" className="word-btn">Open posting</a>}
         <span className="pass-count muted">{reviewed > 0 ? `${reviewed} reviewed, ` : ''}{queue.length} to go</span>
       </div>
+      </div>
 
       {upNext.length > 0 && (
-        <section className="upnext" aria-label="Next tickets">
-          <h2 className="side-title">Next tickets</h2>
+        <section className="upnext" aria-label="Next up">
+          <h2 className="side-title">Next up</h2>
           {upNext.map((j) => (
             <button key={j.id} type="button" className="slip" onClick={() => bringForward(j.id)} title={`Review "${j.title}" now`}>
-              <PlaceCode location={j.location} />
-              <span className="min0 slip-text"><span className="slip-title">{j.title}</span><span className="slip-sub">{j.company}</span></span>
+              <span className="min0 slip-text"><span className="slip-title">{j.title}</span><span className="slip-sub">{j.company}, <PlaceName location={j.location} /></span></span>
               <span className="slip-score">{formatScore(j.score)}</span>
             </button>
           ))}

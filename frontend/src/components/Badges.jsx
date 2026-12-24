@@ -40,25 +40,17 @@ const SCORE_LABEL = {
   'score-none': 'Not scored',
 };
 
-// Match score (0-10) printed as a barcode: the share of dark bars is the score, so 7.9 inks 79% of them.
-// The bar widths follow a fixed pattern; only the amount of ink carries meaning.
-const BARS = [2, 1, 1, 3, 1, 2, 1, 1, 2, 3, 1, 1, 2, 1, 3, 1, 1, 2, 1, 2, 3, 1, 1, 1, 2, 1, 3, 2, 1, 1];
-const GAP = 1.2;
-const BAR_X = BARS.map((_, i) => BARS.slice(0, i).reduce((sum, w) => sum + w + GAP, 0));
-const TOTAL = BARS.reduce((sum, w) => sum + w + GAP, 0);
-
+// Match score (0-10) as a figure with a bar under it: 7.9 fills 79% of the bar.
 export const ScoreCode = ({ score, size = 'md' }) => {
   const scored = score !== null && score !== undefined;
-  const inked = scored ? Math.round(Math.max(0, Math.min(1, Number(score) / 10)) * BARS.length) : 0;
+  const share = scored ? Math.max(0, Math.min(1, Number(score) / 10)) : 0;
   const label = SCORE_LABEL[scoreClass(score)];
   return (
     <div className={`score-code score-code-${size}`} role="img"
       aria-label={scored ? `Match score ${formatScore(score)} out of 10: ${label.toLowerCase()}` : 'Not scored yet'}
       title={scored ? `${label}: ${formatScore(score)} / 10` : 'Not scored yet'}>
       <span className="score-code-num">{scored ? formatScore(score) : '–'}</span>
-      <svg viewBox={`0 0 ${TOTAL} 10`} preserveAspectRatio="none" aria-hidden="true">
-        {BARS.map((w, i) => <rect key={i} x={BAR_X[i]} width={w} height="10" className={i < inked ? 'ink' : undefined} />)}
-      </svg>
+      <span className="meter" aria-hidden="true"><i className={scoreClass(score)} style={{ transform: `scaleX(${share})` }} /></span>
       {size === 'lg' && <span className="score-code-label">{label}</span>}
     </div>
   );
@@ -81,10 +73,7 @@ export const DecisionBadge = ({ status }) => {
   return <span className={`badge ${d.badge}`} title="Approve / Not interested decision">{d.label}</span>;
 };
 
-// Airport code of the job's city, the way it is printed on its boarding pass.
-export const PlaceCode = ({ location }) => {
-  const { code, city } = placeOf(location);
-  return <span className="place-code" title={city}>{code}</span>;
-};
+// The city of the job, for a list row.
+export const PlaceName = ({ location }) => <span className="place-name">{placeOf(location)}</span>;
 
-export const NewTag = () => <span className="badge badge-new" title="Found by the latest job search">NEW</span>;
+export const NewTag = () => <span className="badge badge-new" title="Found by the latest job search">New</span>;

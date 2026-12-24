@@ -8,7 +8,7 @@ import ApprovalControls from '../components/ApprovalControls';
 import ResumeTailorPanel from '../components/ResumeTailorPanel';
 import JobApplicationPanel from '../components/JobApplicationPanel';
 import { AlsoFoundOn, DecisionBadge, NewTag, ScoreCode, SourceBadge } from '../components/Badges';
-import TicketRoute from '../components/TicketRoute';
+import PlaceLine from '../components/PlaceLine';
 import { CopyButton, ErrorState, PageLoader, Spinner } from '../components/Feedback';
 import { formatDate, TRACKER_STATUSES } from '../lib/format';
 
@@ -115,6 +115,7 @@ const JobDetails = () => {
           <div className="min0">
             <h1 className="page-title job-hero-title">{job.title}</h1>
             <div className="job-hero-sub">{job.company}</div>
+            <PlaceLine location={job.location} />
             <div className="badge-row">
               <SourceBadge source={job.source} url={job.url} />
               <AlsoFoundOn job={job} />
@@ -124,7 +125,6 @@ const JobDetails = () => {
           </div>
         </div>
         <ScoreCode score={job.score} />
-        <TicketRoute location={job.location} />
 
         <div className="job-hero-actions">
           <ApprovalControls job={job} onChange={afterDecision} />

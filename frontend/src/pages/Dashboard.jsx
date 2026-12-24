@@ -7,11 +7,11 @@ import FindJobsButton from '../components/FindJobsButton';
 import PipelineProgress from '../components/PipelineProgress';
 import ReviewDeck from '../components/ReviewDeck';
 import SearchRoute from '../components/SearchRoute';
-import { PlaceCode } from '../components/Badges';
+import { PlaceName } from '../components/Badges';
 import { ErrorState, PageLoader, Spinner } from '../components/Feedback';
 import { needsDecision } from '../lib/format';
 
-// "Good evening · Tuesday 22 December", worked out once when the page opens.
+// "Good evening. Tuesday 22 December", worked out once when the page opens.
 const today = () => {
   const now = new Date();
   const h = now.getHours();
@@ -94,7 +94,7 @@ const Dashboard = () => {
             {queue.length ? `${queue.length} job${queue.length === 1 ? '' : 's'} to review` : jobs.length ? 'Nothing left to review' : 'Ready when you are'}
           </h1>
           <p className="page-description">
-            {[`${day.greeting}${firstName ? `, ${firstName}` : ''}`, day.date, role, newCount ? `${newCount} new` : null].filter(Boolean).join(' · ')}
+            {`${day.greeting}${firstName ? `, ${firstName}` : ''}. ${day.date}.`}{role ? ` Searching for ${role} roles.` : ''}{newCount ? ` ${newCount} new.` : ''}
           </p>
         </div>
         <div className="btn-group">
@@ -119,9 +119,8 @@ const Dashboard = () => {
           <ul className="stubs">
             {ready.slice(0, 5).map((j) => (
               <li key={j.id} className="stub">
-                <PlaceCode location={j.location} />
                 <Link to={`/jobs/${j.id}`} className="stub-title">{j.title}</Link>
-                <span className="muted small">{j.company}</span>
+                <span className="muted small">{j.company}, <PlaceName location={j.location} /></span>
                 {j.url && (
                   <a href={j.url} target="_blank" rel="noopener noreferrer" className="stub-apply" aria-label={`Apply: open the posting for ${j.title}`}>Apply</a>
                 )}

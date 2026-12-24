@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { CornerDownLeft, Search, Sparkles, Zap } from 'lucide-react';
 import { fetchJobs } from '../api';
 import { usePipeline } from '../context/contexts';
-import { PlaceCode } from './Badges';
+import BrandGlyph from './BrandGlyph';
 import { formatScore, scoreClass } from '../lib/format';
 import { useAssistant } from '../context/contexts';
 import { MORE_LINKS, PRIMARY_LINKS } from '../lib/navLinks';
@@ -56,7 +56,7 @@ const CommandPalette = ({ onClose }) => {
       ? jobs.filter((j) => `${j.title} ${j.company} ${j.location || ''}`.toLowerCase().includes(q))
       : [...jobs].sort((a, b) => (b.score ?? -1) - (a.score ?? -1))
     ).slice(0, q ? 8 : 5).map((j) => ({
-      id: `j-${j.id}`, group: q ? 'Jobs' : 'Top jobs', label: j.title, hint: [j.company, j.location].filter(Boolean).join(' · '),
+      id: `j-${j.id}`, group: q ? 'Jobs' : 'Top jobs', label: j.title, hint: [j.company, j.location].filter(Boolean).join(', '),
       job: j, run: () => navigate(`/jobs/${j.id}`),
     }));
     return [...matchingJobs, ...actions, ...pages];
@@ -103,7 +103,7 @@ const CommandPalette = ({ onClose }) => {
                 <li id={`pal-${item.id}`} role="option" aria-selected={i === current} data-active={i === current}
                   className={`palette-item${i === current ? ' active' : ''}`}
                   onMouseMove={() => setActive(i)} onClick={() => choose(item)}>
-                  {item.job ? <PlaceCode location={item.job.location} /> : <span className="palette-icon"><Icon size={16} /></span>}
+                  {item.job ? <span className="palette-icon"><BrandGlyph size={16} /></span> : <span className="palette-icon"><Icon size={16} /></span>}
                   <span className="min0 palette-text">
                     <span className="palette-label">{item.label}</span>
                     {item.hint && <span className="palette-hint">{item.hint}</span>}
