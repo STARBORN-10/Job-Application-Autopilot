@@ -74,8 +74,8 @@ const ScoreBreakdown = ({ breakdown }) => {
           return (
             <div key={p}>
               <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: '0 0.5rem', fontSize: '0.8rem', marginBottom: 3 }}>
-                <span style={{ fontWeight: 600 }}>{PART_LABELS[p]} <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>· weight {part.weight}%</span></span>
-                <span style={{ color: 'var(--text-muted)' }}>{pct}% → {part.points} pts</span>
+                <span style={{ fontWeight: 600 }}>{PART_LABELS[p]} <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>weight {part.weight}%</span></span>
+                <span style={{ color: 'var(--text-muted)' }}>{pct}% gives {part.points} points</span>
               </div>
               <div style={{ height: 8, background: 'var(--border)', borderRadius: 4, overflow: 'hidden' }}>
                 <div style={{ width: `${pct}%`, height: '100%', background: barColor(part.value) }} />
@@ -107,10 +107,10 @@ const ScoreBreakdown = ({ breakdown }) => {
       </div>
       <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.75rem' }}>
         Facts from {breakdown.facts_source === 'llm' ? `AI (${breakdown.llm_provider || 'provider'})` : 'keyword scan'}
-        {breakdown.job_facts?.level && breakdown.job_facts.level !== 'unknown' ? ` · level ${breakdown.job_facts.level}` : ''}
-        {breakdown.job_facts?.work_mode && breakdown.job_facts.work_mode !== 'unknown' ? ` · ${breakdown.job_facts.work_mode}` : ''}
+        {breakdown.job_facts?.level && breakdown.job_facts.level !== 'unknown' ? `, level ${breakdown.job_facts.level}` : ''}
+        {breakdown.job_facts?.work_mode && breakdown.job_facts.work_mode !== 'unknown' ? `, ${breakdown.job_facts.work_mode}` : ''}
         {(breakdown.dropped_unverified_skills || []).length > 0 &&
-          ` · ignored skills not in the posting text: ${breakdown.dropped_unverified_skills.join(', ')}`}
+          `, ignored skills not in the posting text: ${breakdown.dropped_unverified_skills.join(', ')}`}
       </div>
     </div>
   );
