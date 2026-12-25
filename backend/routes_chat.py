@@ -38,6 +38,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 import auth
+import crud
 import tenancy
 from database import get_db
 from security import require_admin
@@ -162,8 +163,20 @@ def chat_status():
     }
 
 
+def _spoken_names(db: Session) -> list[str]:
+    """Names the user is likely to say: companies and roles from their newest jobs, and where they want to work."""
+    try:
+        settings = crud.get_general_settings(db)
+        jobs = crud.get_jobs(db, limit=25)
+        return [settings.active_role, *settings.preferred_locations.split(","), *(j.company for j in jobs), *(j.title for j in jobs[:6])]
+    except Exception:
+        logger.warning("Could not read names for the speech hint")
+        return []
+
+
 @router.post("/transcribe")
-def transcribe_audio(audio: UploadFile = File(..., description="A short voice recording (webm, ogg, mp4, wav...)")):
+def transcribe_audio(audio: UploadFile = File(..., description="A short voice recording (webm, ogg, mp4, wav...)"),
+                     db: Session = Depends(get_db)):
     """Voice input: returns {"text"} for the page to send as a normal (voice) message. Nothing is stored."""
     limit = speech.max_audio_bytes()
     data = audio.file.read(limit + 1)
@@ -171,7 +184,7 @@ def transcribe_audio(audio: UploadFile = File(..., description="A short voice re
         raise HTTPException(status_code=413, detail=f"The recording is too long (limit {limit // (1024 * 1024)} MB).")
     transcribe_limiter.check()
     try:
-        return speech.transcribe(data, audio.filename or "voice.webm", audio.content_type)
+        return speech.transcribe(data, audio.filename or "voice.webm", audio.content_type, words=_spoken_names(db))
     except speech.SpeechError as exc:
         raise HTTPException(status_code=exc.status, detail=str(exc))
 

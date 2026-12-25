@@ -64,7 +64,7 @@ def run():
     body = req.content
     check(req.url.path == "/openai/v1/audio/transcriptions" and req.headers["authorization"] == "Bearer test-key",
           "Posted to Groq's transcription endpoint with the key")
-    check(b'name="model"\r\n\r\nwhisper-large-v3-turbo' in body and b'name="language"\r\n\r\nen' in body,
+    check(b'name="model"\r\n\r\nwhisper-large-v3\r\n' in body and b'name="language"\r\n\r\nen' in body,
           "Default model whisper-large-v3-turbo, language en")
     check(b"Pune" in body and b"approve" in body and b"verbose_json" in body, "Vocabulary hint and verbose_json sent")
     check(b'filename="voice.webm"' in body and b"Content-Type: audio/webm" in body and AUDIO[:4] in body,
@@ -76,6 +76,11 @@ def run():
               "Empty AGENT_STT_LANGUAGE -> auto-detect; model can be changed")
 
     check.section("3. Bad recordings")
+    for heard, said in [("Umm, show me, show me the, uh, top jobs.", "Show me the top jobs."), ("Hmm find find jobs in Pune", "Find jobs in Pune"),
+                        ("Um.", "Um."), ("Skip job 12 12", "Skip job 12 12"), ("Uh, confirm.", "Confirm."), ("Umbrella company jobs", "Umbrella company jobs")]:
+        check(speech.clean_transcript(heard) == said, f"'{heard}' -> '{said}'")
+    hint = speech.vocabulary(["Stage-x", "Aseuro Technologies", None, "Stage-x"] + ["Company " * 5] * 3)
+    check(hint.count("Stage-x") == 1 and "Aseuro" in hint and "Pune" in hint and len(hint) < 800, "Names from the user's own list join the hint")
     check(error_of(lambda: speech.transcribe(b"", client=groq())).status == 422, "Empty recording -> 422")
     with patch.dict(os.environ, {"ASSISTANT_MAX_AUDIO_MB": "1"}):
         err = error_of(lambda: speech.transcribe(b"x" * (1024 * 1024 + 1), client=groq()))

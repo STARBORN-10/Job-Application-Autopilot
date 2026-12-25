@@ -7,21 +7,22 @@ The browser (or Telegram) records a short voice message; we send it to Groq's Op
 
 Settings (backend/.env):
     GROQ_API_KEY                needed (the same key the assistant uses)
-    AGENT_STT_MODEL             default whisper-large-v3-turbo
+    AGENT_STT_MODEL             default whisper-large-v3 (more accurate with Indian accents than the -turbo version)
     AGENT_STT_LANGUAGE          default "en" (English text, also for Indian-accented speech and Hinglish);
                                 empty = let Whisper detect the language
     ASSISTANT_MAX_AUDIO_MB      default 5 (about 5 minutes of compressed speech; the page stops at 60 seconds)
 """
 import logging
 import os
-from typing import Optional
+import re
+from typing import Iterable, Optional
 
 import httpx
 
 logger = logging.getLogger("agent.speech")
 
 GROQ_TRANSCRIBE_URL = "https://api.groq.com/openai/v1/audio/transcriptions"
-DEFAULT_STT_MODEL = "whisper-large-v3-turbo"
+DEFAULT_STT_MODEL = "whisper-large-v3"
 TIMEOUT_SECONDS = 30
 NO_SPEECH_THRESHOLD = 0.6       # Whisper's own "this segment is silence" probability
 # Whisper invents these on silence or background noise; alone they are never a real request.
@@ -30,6 +31,7 @@ SILENCE_PHRASES = {"you", "thank you", "thank you.", "thanks for watching!", "th
 VOCABULARY_HINT = ("Job search assistant. Jobs, resume, cover letter, approve, skip, confirm, cancel, tailor, score, "
                    "Python, Java, React, FastAPI, Django, SQL, AI, ML, data scientist, backend, frontend, full stack, "
                    "internship, fresher, remote, Pune, Bengaluru, Hyderabad, Mumbai, Chennai, Delhi, Noida, Gurugram.")
+MAX_HINT_CHARS = 700            # Whisper reads only about the last 224 tokens of the hint
 
 AUDIO_TYPES = {
     "audio/webm", "video/webm", "audio/ogg", "audio/opus", "audio/mp4", "audio/m4a", "audio/x-m4a", "audio/aac",
@@ -77,8 +79,33 @@ def _is_silence(data: dict, text: str) -> bool:
     return bool(probs) and min(probs) > NO_SPEECH_THRESHOLD
 
 
+# Sounds people make while thinking. Whole words only, so "umbrella" and "I like Hmm Inc." style text is untouched.
+_FILLERS = re.compile(r"(?:,?\s+|^)(?:u+h*m+|u+h+|e+r+m*|h+m+|a+h+|mm+|you know,)(?:[,.…]+(?=\s|$)|(?=\s|$))", re.I)
+_REPEATED = re.compile(r"\b(\w+(?: \w+){0,2})(?:[,.…]*\s+\1\b)+", re.I)
+
+
+def clean_transcript(text: str) -> str:
+    """'Umm, show me, show me the, uh, top jobs' -> 'Show me the top jobs'. Meaning and numbers are never changed."""
+    cleaned = _FILLERS.sub(" ", text)
+    cleaned = _REPEATED.sub(lambda m: m.group(0) if re.search(r"\d", m.group(1)) or m.group(1).lower() in ("very", "that", "had") else m.group(1), cleaned)
+    cleaned = re.sub(r"\s+([,.?!])", r"\1", " ".join(cleaned.split())).lstrip(",. …")
+    cleaned = re.sub(r",(?=[.?!])|,{2,}", "", cleaned)
+    return (cleaned[:1].upper() + cleaned[1:]) if cleaned else text.strip()
+
+
+def vocabulary(words: Iterable[Optional[str]] = ()) -> str:
+    """The standing hint plus names from the user's own list (companies, roles), so Whisper spells them right."""
+    extra, size = [], 0
+    for word in dict.fromkeys(" ".join((w or "").split())[:40] for w in words):
+        if not word or size + len(word) > MAX_HINT_CHARS - len(VOCABULARY_HINT):
+            continue
+        extra.append(word)
+        size += len(word) + 2
+    return f"{', '.join(extra)}. {VOCABULARY_HINT}" if extra else VOCABULARY_HINT
+
+
 def transcribe(audio: bytes, filename: str = "voice.webm", content_type: Optional[str] = "audio/webm",
-               client: Optional[httpx.Client] = None) -> dict:
+               client: Optional[httpx.Client] = None, words: Iterable[Optional[str]] = ()) -> dict:
     """
     Audio bytes -> {"text", "language", "duration"}. Raises SpeechError with a message for the user when the
     audio is empty, too long, of an unknown type, silent, or when Groq refuses or is unreachable.
@@ -94,7 +121,7 @@ def transcribe(audio: bytes, filename: str = "voice.webm", content_type: Optiona
         raise SpeechError("This audio format is not supported. Please record again.", 415)
 
     data = {"model": (os.getenv("AGENT_STT_MODEL") or DEFAULT_STT_MODEL).strip(), "response_format": "verbose_json",
-            "temperature": "0", "prompt": VOCABULARY_HINT}
+            "temperature": "0", "prompt": vocabulary(words)}
     language = os.getenv("AGENT_STT_LANGUAGE", "en").strip()
     if language:
         data["language"] = language
@@ -129,4 +156,4 @@ def transcribe(audio: bytes, filename: str = "voice.webm", content_type: Optiona
     text = " ".join((body.get("text") or "").split())
     if not text or _is_silence(body, text):
         raise SpeechError("I couldn't hear anything. Please speak a bit closer to the mic.")
-    return {"text": text[:2000], "language": body.get("language"), "duration": body.get("duration")}
+    return {"text": clean_transcript(text)[:2000], "language": body.get("language"), "duration": body.get("duration")}
