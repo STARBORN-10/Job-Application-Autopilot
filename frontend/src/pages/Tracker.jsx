@@ -65,7 +65,8 @@ const Tracker = () => {
 
   if (loading) return <PageLoader label="Loading your tracker" />;
 
-  const visible = jobs.filter((j) => !(hideSkipped && j.approval_status === 'skipped' && (j.status || 'To Apply') === 'To Apply'));
+  // Jobs that no longer fit (more experience, another country) are not something to apply to.
+  const visible = jobs.filter((j) => j.fits !== false && !(hideSkipped && j.approval_status === 'skipped' && (j.status || 'To Apply') === 'To Apply'));
   const counts = Object.fromEntries(TRACKER_STATUSES.map((s) => [s, visible.filter((j) => (j.status || 'To Apply') === s).length]));
   const active = counts.Applied + counts.Interview + counts.Offer;
 
