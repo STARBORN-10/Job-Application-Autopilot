@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowRight, ExternalLink, MapPin, Search, SlidersHorizontal, X } from 'lucide-react';
 import { fetchJobs, fetchSourcesSummary, updateJob } from '../api';
 import { usePipeline, useScreenJob, useToast } from '../context/contexts';
@@ -10,6 +10,7 @@ import ApprovalControls from '../components/ApprovalControls';
 import ScoreBreakdown from '../components/ScoreBreakdown';
 import { AlsoFoundOn, DecisionBadge, NewTag, PlaceName, ScoreCode, SourceBadge, StatusBadge } from '../components/Badges';
 import { ErrorState, PageLoader, Spinner } from '../components/Feedback';
+import { CompanyTile, JobFacts } from '../components/JobCard';
 import PlaceLine from '../components/PlaceLine';
 import { isTypingTarget, parseDate, sourceKey, sourceLabel, timeAgo, TRACKER_STATUSES } from '../lib/format';
 
@@ -17,9 +18,18 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const PAGE = 40;
 const WIDE = '(min-width: 1100px)';   // split view (list + preview) from this width; narrower screens open the job page
 const DEFAULTS = { search: '', score: 'all', status: 'all', exp: 'all', location: '', source: 'all', approval: 'all',
-  date: 'all', sort: 'newest', onlyNew: false };
-const ADVANCED = ['source', 'status', 'exp', 'location', 'onlyNew'];
+  date: 'all', sort: 'score', type: 'all', onlyNew: false, misfits: false };
+const ADVANCED = ['source', 'status', 'exp', 'onlyNew', 'misfits'];
 const TABS = [['all', 'All'], ['pending', 'To review'], ['approved', 'Approved'], ['skipped', 'Not interested']];
+
+// Filters can come from a link: /jobs?q=python&location=Pune&exp=fresher
+const fromUrl = (params) => {
+  const f = { ...DEFAULTS };
+  const names = { q: 'search', location: 'location', exp: 'exp', type: 'type', date: 'date', sort: 'sort', approval: 'approval' };
+  Object.entries(names).forEach(([key, name]) => { if (params.get(key)) f[name] = params.get(key); });
+  if (params.get('misfits')) f.misfits = true;
+  return f;
+};
 
 const isFresher = (exp) => {
   const e = (exp || '').toLowerCase();
@@ -42,11 +52,13 @@ const useMedia = (query) => {
 const JobRow = ({ job, selected, isNew, onOpen }) => (
   <button type="button" className={`job-row${selected ? ' selected' : ''}${isNew ? ' is-new' : ''}`} onClick={() => onOpen(job)}
     aria-current={selected ? 'true' : undefined} data-job={job.id}>
+    <CompanyTile name={job.company} size="sm" />
     <span className="min0 job-row-main">
       <span className="job-row-title">{job.title}</span>
       <span className="job-row-sub">{job.company}, <PlaceName location={job.location} /></span>
       <span className="job-row-tags">
-        {timeAgo(job.date_found) && <span className="badge badge-neutral">{timeAgo(job.date_found)}</span>}
+        <JobFacts job={job} />
+        {job.fits === false && <span className="badge badge-warning">{job.fit_reason}</span>}
         {isNew && <NewTag />}
         {job.approval_status && job.approval_status !== 'pending' && <DecisionBadge status={job.approval_status} />}
         {job.status && job.status !== 'To Apply' && <StatusBadge status={job.status} />}
@@ -73,7 +85,9 @@ const JobPreview = ({ job, isNew, onChange }) => {
   };
   return (
     <aside className="job-preview" aria-label={`Preview: ${job.title}`}>
+      {job.fits === false && <p className="misfit">Does not fit you: {job.fit_reason}.</p>}
       <div className="preview-head">
+        <CompanyTile name={job.company} />
         <div className="min0">
           <h2 className="preview-title">{job.title}</h2>
           <div className="deck-sub">
@@ -82,7 +96,7 @@ const JobPreview = ({ job, isNew, onChange }) => {
           </div>
           <PlaceLine location={job.location} />
           <div className="chip-row">
-            {[job.job_type, job.experience].filter(Boolean).map((f) => <span key={f}>{f}</span>)}
+            <JobFacts job={job} />
             <SourceBadge source={job.source} url={job.url} />
             <AlsoFoundOn job={job} compact />
             {isNew && <NewTag />}
@@ -128,10 +142,11 @@ const JobListings = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [reloadKey, setReloadKey] = useState(0);
-  const [f, setF] = useState(DEFAULTS);
+  const [params] = useSearchParams();
+  const [f, setF] = useState(() => fromUrl(params));
   const [shown, setShown] = useState(PAGE);
   const [now, setNow] = useState(() => Date.now());
-  const [showAdvanced, setShowAdvanced] = useState(false);
+  const [showAdvanced, setShowAdvanced] = useState(() => Boolean(params.get('misfits') || params.get('exp')));
   const [selectedId, setSelectedId] = useState(null);
   const listRef = useRef(null);
 
@@ -167,7 +182,10 @@ const JobListings = () => {
     const term = f.search.trim().toLowerCase();
     const loc = f.location.trim().toLowerCase();
     return jobs.filter((job) => {
-      if (term && !`${job.title} ${job.company}`.toLowerCase().includes(term)) return false;
+      if (!f.misfits && job.fits === false) return false;
+      const skills = (job.score_breakdown?.matched_skills || []).join(' ');
+      if (term && !term.split(/\s+/).every((w) => `${job.title} ${job.company} ${skills} ${job.location || ''}`.toLowerCase().includes(w))) return false;
+      if (f.type !== 'all' && job.job_type !== f.type) return false;
       const s = job.score;
       if (f.score === 'high' && !(s >= 8)) return false;
       if (f.score === 'medium' && !(s >= 6 && s < 8)) return false;
@@ -197,6 +215,8 @@ const JobListings = () => {
       return b.id - a.id;
     }), [baseFiltered, f.approval, f.sort]);
 
+  const leftOut = jobs.filter((j) => j.fits === false).length;
+  const types = [...new Set(jobs.map((j) => j.job_type).filter(Boolean))].sort();
   const visible = filtered.slice(0, shown);
   const selected = visible.find((j) => j.id === selectedId) || visible[0] || null;
 
@@ -239,7 +259,10 @@ const JobListings = () => {
       <div className="page-head">
         <div className="page-head-text">
           <h1 className="page-title">Jobs</h1>
-          <p className="page-description">{jobs.length} jobs found for you. Pick one to see why it matched{wide ? ' (use J / K to move)' : ''}.</p>
+          <p className="page-description">
+            {jobs.length - leftOut} jobs that fit you{wide ? '. Use J and K to move through the list' : ''}.
+            {leftOut > 0 && <> <button type="button" className="link-btn" onClick={() => update('misfits', !f.misfits)}>{f.misfits ? 'Hide' : 'Show'} the {leftOut} that do not</button></>}
+          </p>
         </div>
         <div className="btn-group">
           <ExportMenu filters={exportFilters} />
@@ -253,8 +276,19 @@ const JobListings = () => {
       <div className="filterbar" role="search">
         <div className="search-pill">
           <Search size={16} aria-hidden="true" />
-          <input type="search" placeholder="Search title or company" value={f.search} onChange={set('search')} aria-label="Search title or company" />
+          <input type="search" placeholder="Title, skill or company" value={f.search} onChange={set('search')} aria-label="Search title, skill or company" />
         </div>
+        <div className="search-pill search-pill-sm">
+          <MapPin size={16} aria-hidden="true" />
+          <input type="text" placeholder="City or Remote" value={f.location} onChange={set('location')} aria-label="Location" />
+        </div>
+        <label className="pill-select">
+          <span className="sr-only">Job type</span>
+          <select value={f.type} onChange={set('type')}>
+            <option value="all">Any type</option>
+            {[...new Set([...types, ...(f.type !== 'all' ? [f.type] : [])])].map((t) => <option key={t}>{t}</option>)}
+          </select>
+        </label>
         <label className="pill-select">
           <span className="sr-only">Score</span>
           <select value={f.score} onChange={set('score')}>
@@ -316,12 +350,11 @@ const JobListings = () => {
               <option value="experienced">Experienced (2+ yrs)</option>
             </select>
           </label>
-          <div className="search-pill search-pill-sm">
-            <MapPin size={15} aria-hidden="true" />
-            <input type="text" placeholder="Location" value={f.location} onChange={set('location')} aria-label="Location" />
-          </div>
           <label className="check-label">
             <input type="checkbox" checked={f.onlyNew} onChange={set('onlyNew')} /> Only new from the latest search
+          </label>
+          <label className="check-label">
+            <input type="checkbox" checked={f.misfits} onChange={set('misfits')} /> Show jobs that do not fit me
           </label>
         </div>
       )}

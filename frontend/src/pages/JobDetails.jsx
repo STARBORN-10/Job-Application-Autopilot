@@ -8,9 +8,10 @@ import ApprovalControls from '../components/ApprovalControls';
 import ResumeTailorPanel from '../components/ResumeTailorPanel';
 import JobApplicationPanel from '../components/JobApplicationPanel';
 import { AlsoFoundOn, DecisionBadge, NewTag, ScoreCode, SourceBadge } from '../components/Badges';
+import { CompanyTile } from '../components/JobCard';
 import PlaceLine from '../components/PlaceLine';
 import { CopyButton, ErrorState, PageLoader, Spinner } from '../components/Feedback';
-import { formatDate, TRACKER_STATUSES } from '../lib/format';
+import { experienceLabel, formatDate, TRACKER_STATUSES } from '../lib/format';
 
 const List = ({ items }) => (
   <ul className="plain-list">{items?.length ? items.map((s, i) => <li key={i}>{s}</li>) : <li>-</li>}</ul>
@@ -110,8 +111,10 @@ const JobDetails = () => {
         </button>
       </div>
 
+      {job.fits === false && <p className="misfit">Does not fit you: {job.fit_reason}.</p>}
       <section className="card job-hero">
         <div className="job-hero-main">
+          <CompanyTile name={job.company} size="lg" />
           <div className="min0">
             <h1 className="page-title job-hero-title">{job.title}</h1>
             <div className="job-hero-sub">{job.company}</div>
@@ -143,7 +146,7 @@ const JobDetails = () => {
 
         <div className="facts-grid">
           <div><div className="stat-label">Job type</div><div>{job.job_type || 'Not stated'}</div></div>
-          <div><div className="stat-label">Experience</div><div>{job.experience || 'Not stated'}</div></div>
+          <div><div className="stat-label">Experience</div><div>{experienceLabel(job.experience) || 'Not stated'}</div></div>
           <div><div className="stat-label">Found</div><div>{formatDate(job.date_found) || '-'}</div></div>
           <div><div className="stat-label">Last seen</div><div>{formatDate(job.last_seen) || '-'}</div></div>
         </div>
