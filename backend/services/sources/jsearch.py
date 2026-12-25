@@ -24,6 +24,7 @@ class JSearchSource(JobSource):
                 preferred_locations=query.preferred_locations_text,
                 num_pages=1,
                 client=ctx.client,
+                early_career=query.early_career,
             )
         except (jsearch_service.JSearchConfigError, jsearch_service.JSearchAuthError) as exc:
             raise SourceError(str(exc))

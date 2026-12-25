@@ -12,7 +12,7 @@ from typing import Optional
 from schemas import JobCreate
 from services import matching
 from services.sources.base import FetchContext, JobSource, SourceError, SourceQuery, http_get
-from services.sources.common import experience_from_text, normalize_job_type, strip_html
+from services.sources.common import experience_from_text, in_india, normalize_job_type, strip_html
 
 SEARCH_URL = "https://www.amazon.jobs/en/search.json"
 SITE = "https://www.amazon.jobs"
@@ -41,7 +41,7 @@ class AmazonJobsSource(JobSource):
     def fetch(self, query: SourceQuery, ctx: FetchContext):
         if (query.country_code or "in").lower() != "in":
             return []
-        params = {"base_query": query.search_terms, "country": "IND", "result_limit": 50, "sort": "recent"}
+        params = {"base_query": query.variants[0], "country": "IND", "result_limit": 50, "sort": "recent"}
         response = http_get(ctx, SEARCH_URL, "Amazon Jobs", params=params, timeout=30.0)
         try:
             data = response.json()
@@ -69,7 +69,7 @@ class AmazonJobsSource(JobSource):
             title=title,
             company="Amazon",
             url=SITE + path,
-            location=location.replace(", IND", ", India"),
+            location=in_india(location.replace(", IND", ", India")),
             description=description,
             job_type=job_type,
             experience=experience_from_text(title, description),
