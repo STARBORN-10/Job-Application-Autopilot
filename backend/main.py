@@ -32,7 +32,7 @@ from services.pipeline import run_automation_pipeline, get_pipeline_status
 from services import ai_service, analytics as analytics_service, llm, telegram_bot
 from services import notification_service
 from services import export as export_service, resume_tailor
-from services import job_actions
+from services import fit, job_actions
 from services.autofill import policy as autofill_policy, runner as autofill_runner, service as autofill_service
 from services.autofill.profile import ApplicantProfile, get_profile as get_applicant_profile, save_profile as save_applicant_profile
 from services.progress import progress as pipeline_progress
@@ -314,21 +314,23 @@ def read_jobs(
 ):
     """Jobs, newest first (default) or best score first (`sort=score`; ties: newest first). The ordering is
     done by the database before the limit, so a limit never hides a higher-scoring older job."""
-    return crud.get_jobs(db, skip=skip, limit=limit, approval_status=approval_status, sort=sort)
+    return fit.annotate(crud.get_jobs(db, skip=skip, limit=limit, approval_status=approval_status, sort=sort),
+                        crud.get_general_settings(db))
 
 
 @app.get("/api/jobs/top", response_model=List[schemas.JobResponse])
 def top_jobs(limit: int = Query(5, ge=1, le=100), min_score: Optional[float] = Query(None, ge=0, le=10),
              db: Session = Depends(get_db)):
-    """Best matches: highest score first (ties: newest first), excluding skipped and rejected jobs."""
-    return crud.get_top_jobs(db, limit=limit, min_score=min_score)
+    """Best matches: highest score first (ties: newest first), without skipped, rejected or no longer fitting jobs."""
+    jobs = fit.annotate(crud.get_top_jobs(db, limit=1000, min_score=min_score), crud.get_general_settings(db))
+    return [j for j in jobs if j.fits][:limit]
 
 @app.get("/api/jobs/{job_id}", response_model=schemas.JobResponse)
 def read_job(job_id: int, db: Session = Depends(get_db)):
     db_job = crud.get_job(db, job_id=job_id)
     if db_job is None:
         raise HTTPException(status_code=404, detail="Job not found")
-    return db_job
+    return fit.annotate([db_job], crud.get_general_settings(db))[0]
 
 @app.post("/api/jobs", response_model=schemas.JobResponse, dependencies=[Depends(verify_api_key)], deprecated=True)
 def create_job(job: schemas.JobCreate, db: Session = Depends(get_db)):

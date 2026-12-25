@@ -30,7 +30,7 @@ import crud
 import models
 import tenancy
 from security import trigger_cooldown
-from services import analytics as analytics_service, job_actions, resume_tailor
+from services import analytics as analytics_service, fit, job_actions, resume_tailor
 from services import pipeline as pipeline_service
 from services.apply import service as apply_service
 from services.progress import progress as pipeline_progress
@@ -85,7 +85,7 @@ def _loads(raw, default):
 def _job_brief(job: models.Job) -> dict:
     return {
         "id": job.id, "title": job.title, "company": job.company, "location": job.location,
-        "score": job.score, "decision": job.approval_status or "pending", "status": job.status or "To Apply",
+        "experience": job.experience, "score": job.score, "decision": job.approval_status or "pending", "status": job.status or "To Apply",
         "source": job.source, "posted": job.posted_date.date().isoformat() if job.posted_date else None,
         "url": job.url,
     }
@@ -159,13 +159,14 @@ def search_jobs(ctx: ToolContext, args: SearchJobsArgs) -> dict:
         q = q.filter(models.Job.location.ilike(_like(args.location.strip()), escape="\\"))
     if args.min_score is not None:
         q = q.filter(models.Job.score >= args.min_score)
-    total = q.count()
     if args.sort == "score":
         q = q.order_by(func.coalesce(models.Job.score, -1).desc(), models.Job.id.desc())
     else:
         q = q.order_by(models.Job.id.desc())
-    jobs = q.limit(args.limit).all()
-    return {"total_matches": total, "showing": len(jobs), "score_scale": "0-10",
+    found = fit.annotate(q.limit(2000).all(), crud.get_general_settings(ctx.db))
+    fitting = [j for j in found if j.fits]          # not the ones that ask for more experience or are abroad
+    total, jobs = len(fitting), fitting[:args.limit]
+    return {"total_matches": total, "left_out_not_fitting": len(found) - total, "showing": len(jobs), "score_scale": "0-10",
             "jobs": [{**_job_brief(j), "why": _short(j.match_reason, 160)} for j in jobs]}
 
 
