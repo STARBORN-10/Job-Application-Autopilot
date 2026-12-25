@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
-import { Ellipsis, LogOut, Search, X } from 'lucide-react';
+import { ChevronDown, Ellipsis, LogOut, Search, X } from 'lucide-react';
 import { useAuth, usePipeline } from '../context/contexts';
 import { Spinner } from './Feedback';
 import BrandGlyph from './BrandGlyph';
@@ -70,8 +70,8 @@ const SiteNav = () => {
 
   return (
     <>
-      <header className="sitenav">
-        <Link to="/" className="brand" aria-label="Autopilot home"><BrandGlyph size={20} /><span>Autopilot</span></Link>
+      <header className="topbar"><div className="sitenav">
+        <Link to="/" className="brand" aria-label="Autopilot home"><BrandGlyph size={26} /><span>Autopilot</span></Link>
         <nav className="sitenav-links" aria-label="Main">
           {MAIN_LINKS.map(({ to, label, end }) => (
             <NavLink key={to} to={to} end={end} className={({ isActive }) => `navword${isActive ? ' active' : ''}`}>{label}</NavLink>
@@ -84,7 +84,10 @@ const SiteNav = () => {
           </button>
           <div className="menu nav-setup" ref={setupRef}>
             <button type="button" className={`navword${SETUP_LINKS.some((l) => pathname === l.to) ? ' active' : ''}`} aria-haspopup="menu"
-              aria-expanded={setupOpen} onClick={() => setSetupOpen((o) => !o)}>Setup</button>
+              aria-expanded={setupOpen} onClick={() => setSetupOpen((o) => !o)}>
+              {user && <span className="who-dot" aria-hidden="true">{(user.name || user.email || '?').charAt(0).toUpperCase()}</span>}
+              {user ? 'Account' : 'Setup'} <ChevronDown size={15} aria-hidden="true" />
+            </button>
             {setupOpen && (
               <div className="menu-list">
                 {SETUP_LINKS.map((l) => <MenuLink key={l.to} link={l} onClick={() => setSetupOpen(false)} />)}
@@ -93,7 +96,7 @@ const SiteNav = () => {
             )}
           </div>
         </div>
-      </header>
+      </div></header>
 
       <nav className="tabbar" aria-label="Main (mobile)">
         {TAB_LINKS.map(({ to, label, icon: Icon, end }) => (

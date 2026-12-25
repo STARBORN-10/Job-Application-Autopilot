@@ -54,6 +54,16 @@ export const scoreClass = (score) => {
 
 export const formatScore = (score) => (score === null || score === undefined ? '-' : Number(score).toFixed(1));
 
+// "0 to 4 Yrs" -> "0-4 years", "Fresher" stays; null when the posting does not say.
+export const experienceLabel = (text) => {
+  const t = (text || '').trim();
+  if (!t) return null;
+  const range = t.match(/(\d+(?:\.\d+)?)\s*(?:-|–|to)\s*(\d+(?:\.\d+)?)/i);
+  if (range) return `${range[1]}-${range[2]} years`;
+  if (/^0\s*(yrs?|years?)$/i.test(t) || /fresher|no experience|intern|entry/i.test(t)) return 'Fresher';
+  return t.replace(/\byrs?\b/i, 'years');
+};
+
 export const TRACKER_STATUSES = ['To Apply', 'Applied', 'Interview', 'Offer', 'Rejected'];
 export const STATUS_BADGE = {
   'To Apply': 'badge-warning',
