@@ -85,7 +85,7 @@ def run():
     check(summary["make"]["registered"] is False and summary["make"]["jobs"] == 1, "Source found only in data is listed")
     check(summary["jsearch"]["jobs"] == 2, "V1 'JSearch' and V2 'jsearch' counted together")
     check(summary["ats"]["jobs"] == 0 and summary["ats"]["seen"] == 1, "Merged job counted as 'seen' on every source")
-    check(summary["internshala"]["jobs"] == 0 and summary["internshala"]["enabled"] is False, "Zero-count sources included")
+    check(summary["internshala"]["jobs"] == 0 and summary["internshala"]["enabled"] is True, "Zero-count sources included")
     merged = next(j for j in api.get("/api/jobs", params={"limit": 500}).json() if j["title"] == "Merged job")
     check(merged["source_names"] == ["adzuna", "jooble", "ats"], "source_names exposed for 'Also found on'")
     a_all = api.get("/api/analytics").json()

@@ -227,9 +227,9 @@ def run():
     check(client.put("/api/settings", json=s_a, headers=A).status_code == 200, "A saves settings")
     s_b = client.get("/api/settings", headers=B).json()
     check(s_b["min_match_score"] != 8.8 and s_b["preferred_locations"] != "Pune", "B does not see A's settings")
-    client.put("/api/sources/internshala", json={"enabled": True}, headers=A)
+    client.put("/api/sources/internshala", json={"enabled": False}, headers=A)
     enabled = lambda h: {s["name"]: s["enabled"] for s in client.get("/api/sources", headers=h).json()}
-    check(enabled(A)["internshala"] is True and enabled(B)["internshala"] is False, "Source toggles are per user")
+    check(enabled(A)["internshala"] is False and enabled(B)["internshala"] is True, "Source toggles are per user")
     client.put("/api/settings/ats-companies", json={"companies": [{"provider": "greenhouse", "token": "acmecorp", "name": "Acme"}]}, headers=A)
     check([c["token"] for c in client.get("/api/settings/ats-companies", headers=A).json()["companies"]] == ["acmecorp"]
           and len(client.get("/api/settings/ats-companies", headers=B).json()["companies"]) > 1, "Company lists are per user")

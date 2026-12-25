@@ -71,7 +71,7 @@ def run():
     check(req.url.params["what"] == "Python Developer" and req.url.params["max_days_old"] == "30", "what + max_days_old sent")
     check(all(j.description_quality == "snippet" and j.source == "adzuna" for j in res.jobs), "Marked as snippet, source adzuna")
     hyd = next(j for j in res.jobs if j.company == "Blumetra")
-    check(hyd.experience == "4–5 Years" and hyd.job_type == "Full-time", "Experience and job type extracted")
+    check(hyd.experience == "4-5 years" and hyd.job_type == "Full-time", "Experience and job type extracted")
     check(hyd.posted_date is not None, "Posted date parsed")
     from services.sources.common import clean_company
     check(clean_company("Checking your browser before redirecting") == "" and clean_company("<b>Acme</b>") == "Acme",
@@ -127,7 +127,7 @@ def run():
     check(res.report["jooble"]["count"] == 6, "Jooble fixture parsed (6 jobs)")
     check(seen[0].method == "POST" and body["keywords"] == "Python Developer", "POST with keywords")
     check(all("<b>" not in j.description and "&nbsp;" not in j.description for j in res.jobs), "HTML stripped from snippets")
-    check(res.jobs[0].experience == "3 - 4 Years", "Experience read from the title/snippet")
+    check(res.jobs[0].experience == "3-4 years", "Experience read from the title/snippet")
 
     # ------------------------------------------------------------------
     check.section("3. ATS boards (Greenhouse / Lever / Ashby)")
@@ -201,7 +201,7 @@ def run():
     except Exception as exc:
         blocked = "robots" in str(exc)
     check(blocked, "URLs with query strings are refused (robots.txt policy)")
-    check(registry.enabled_map(db)["internshala"] is False and src.experimental, "Internshala is experimental and OFF by default")
+    check(registry.enabled_map(db)["internshala"] is True, "Internshala is ON by default (fresher jobs in India)")
 
     pages = {"/jobs/python-developer-jobs": fixture_text("internshala_jobs.html"),
              "/internships/python-internship": fixture_text("internshala_internships.html")}
@@ -211,9 +211,9 @@ def run():
         internshala._cache.clear()
         res = runner.run_sources(db, QUERY, http_client=client, only=["internshala"])
         runner.run_sources(db, QUERY, http_client=client, only=["internshala"])  # served from cache
-    check(res.report["internshala"]["count"] == 6, "Runner returns 2 jobs + 4 internships")
+    check(res.report["internshala"]["count"] == 3, "Runner keeps the openings for the role (unrelated ones on the page are dropped)")
     check(len(seen) == 2, "Second run is served from the cache (no new requests)")
-    check("Mozilla" in seen[0].headers["user-agent"], "Browser User-Agent sent")
+    check("JobApplicationAutopilot" in seen[0].headers["user-agent"], "The app says who it is (no browser disguise)")
 
     # ------------------------------------------------------------------
     check.section("5. JobSpy (optional dependency)")
@@ -221,7 +221,7 @@ def run():
     check(js.default_enabled is False and js.experimental, "JobSpy is experimental and OFF by default")
     rows = [{"title": "Python Developer", "company": "Acme", "location": "Pune, MH, IN", "site": "indeed",
              "job_url": "https://in.indeed.com/viewjob?jk=1", "description": "Python " * 200, "job_type": "fulltime",
-             "date_posted": "2026-11-18", "id": "in-1", "is_remote": False},
+             "date_posted": recent(3), "id": "in-1", "is_remote": False},
             {"title": float("nan"), "company": "x"}]
 
     class FakeFrame:
@@ -291,7 +291,8 @@ def run():
     api = TestClient(app)
     r = api.get("/api/sources")
     names = [s["name"] for s in r.json()]
-    check(r.status_code == 200 and names == ["jsearch", "adzuna", "jooble", "ats", "amazon", "internshala", "jobspy"],
+    check(r.status_code == 200 and names == ["jsearch", "adzuna", "jooble", "ats", "amazon", "shine", "internshala", "smartrecruiters",
+                                               "himalayas", "jobspy"],
           "GET /api/sources lists all sources")
     ad = next(s for s in r.json() if s["name"] == "adzuna")
     check(ad["configured"] is True and ad["health"]["last_error"] and ad["description_quality"] == "snippet",
@@ -329,7 +330,7 @@ def run():
     pipeline._run_state.update(started_at=None, finished_at=None, last_run=None)  # simulate a restart
     status = api.get("/api/automation/status").json()
     check(status["last_run"] and status["last_run"]["status"] == "error", "Last run is read back from the database after a restart")
-    check(status["running"] is False and len(status["sources"]) == 7, "Status keeps old fields and adds 'sources'")
+    check(status["running"] is False and len(status["sources"]) == 10, "Status keeps old fields and adds 'sources'")
     check("jooble" in status["last_run"]["sources"], "Run summary has per-source results")
 
     app.dependency_overrides.clear()
