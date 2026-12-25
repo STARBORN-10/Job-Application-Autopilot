@@ -26,12 +26,20 @@ class SourceBudgetExceeded(SourceError):
     """The per-run cap or the monthly request budget for this source is used up."""
 
 
+SEARCH_VARIANTS = {
+    "ai/ml engineer": ["machine learning", "AI engineer"],
+    "backend developer": ["backend developer", "software engineer backend"],
+    "automation engineer": ["automation engineer", "test automation"],
+}
+
+
 @dataclass
 class SourceQuery:
     role: str
     locations: list[str] = field(default_factory=list)   # e.g. ["Remote", "India", "Bengaluru"]
     max_age_days: int = 30
     country_code: Optional[str] = "in"
+    max_years: Optional[int] = None                       # the user's experience limit (None = no limit)
 
     @property
     def preferred_locations_text(self) -> str:
@@ -41,6 +49,22 @@ class SourceQuery:
     def search_terms(self) -> str:
         """Role as plain search words ("AI/ML Engineer" -> "AI ML Engineer")."""
         return " ".join(self.role.replace("/", " ").split()) or "Software Developer"
+
+    @property
+    def variants(self) -> list[str]:
+        """Other words employers use for the role: "AI/ML Engineer" is mostly advertised as one or the other."""
+        return SEARCH_VARIANTS.get(self.role.strip().lower(), [self.search_terms])
+
+    @property
+    def early_career(self) -> bool:
+        """Fresher or about a year of experience: sources can ask for entry-level jobs directly."""
+        return self.max_years is not None and self.max_years <= 1
+
+    @property
+    def cities(self) -> list[str]:
+        """Every preferred location that is a city, in the user's order."""
+        skip = ("remote", "hybrid", "india", "in", "anywhere", "work from home")
+        return [l.strip() for l in self.locations if l.strip().lower() not in skip]
 
     @property
     def city(self) -> Optional[str]:
@@ -90,6 +114,24 @@ class JobSource:
 
     def fetch(self, query: SourceQuery, ctx: FetchContext) -> list[JobCreate]:
         raise NotImplementedError
+
+
+def run_searches(ctx: FetchContext, searches: list, search: Callable) -> list[JobCreate]:
+    """Several searches on one source, without repeats. One that fails is a warning, unless all of them do."""
+    jobs: dict[str, JobCreate] = {}
+    failures: list[SourceError] = []
+    for args in searches:
+        try:
+            for job in search(*args):
+                jobs.setdefault(job.external_id or job.url or job.title, job)
+        except SourceBudgetExceeded:
+            raise
+        except SourceError as exc:
+            failures.append(exc)
+    if failures and len(failures) == len(searches):
+        raise failures[0]
+    ctx.warnings.extend(str(f) for f in failures)
+    return list(jobs.values())
 
 
 def check_response(response: httpx.Response, source_label: str) -> None:

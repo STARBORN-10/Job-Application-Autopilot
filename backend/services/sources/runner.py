@@ -119,7 +119,8 @@ def run_sources(
             notify(source.name, "waiting", label=source.label)
     settings = {"ats_companies": registry.get_ats_companies(db)}
     own_client = http_client is None
-    client = http_client or httpx.Client(follow_redirects=True, headers={"User-Agent": "JobApplicationAutopilot/2.0"})
+    client = http_client or httpx.Client(follow_redirects=True, headers={
+        "User-Agent": "JobApplicationAutopilot/2.0", "Accept-Encoding": "gzip, deflate"})   # some sites send broken zstd
 
     try:
         for source in registry.ALL_SOURCES:
