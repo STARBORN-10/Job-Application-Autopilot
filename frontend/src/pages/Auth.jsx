@@ -51,9 +51,13 @@ const AuthPage = ({ initialMode = 'login' }) => {
   };
 
   return (
-    <div className="auth-page">
+    <div className="auth-page auth-split">
+      <aside className="auth-side" aria-hidden="true">
+        <img src="/photos/window.webp" width="560" height="580" alt="" />
+        <p>Only jobs that match your role, experience and city. Nothing is sent until you say yes.</p>
+      </aside>
       <div className="auth-card card">
-        <Link to="/" className="auth-brand" aria-label="Autopilot home"><BrandGlyph size={22} /> <span>Autopilot</span></Link>
+        <Link to="/" className="auth-brand" aria-label="Autopilot home"><BrandGlyph size={28} /> <span>Autopilot</span></Link>
         <h1 className="auth-title">{registering ? 'Create your account' : 'Welcome back'}</h1>
         <p className="muted auth-sub">
           {registering

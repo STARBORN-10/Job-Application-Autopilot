@@ -1,126 +1,126 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import { Check, Search } from 'lucide-react';
+import AssistantMark from '../components/assistant/AssistantMark';
 import BrandGlyph from '../components/BrandGlyph';
-import PaperPlaneSky from '../components/PaperPlaneSky';
+import { CompanyTile } from '../components/JobCard';
 import './landing.css';
 
-// The default weights of the score (backend/services/scoring/weights.py).
-const PARTS = [
-  [40, 'Skills', 'Skills the posting asks for that your resume shows.'],
-  [20, 'Role', 'How close the job title is to the role you want.'],
-  [15, 'Experience', 'Whether the years they ask for match yours.'],
-  [15, 'Preferences', 'Your places and job types.'],
-  [10, 'Freshness', 'How recently it was posted.'],
+// Every number and name on this page is true of the app: see backend/services/sources.
+const BOARDS = ['Internshala', 'Shine', 'Adzuna', 'Jooble', 'Google Jobs', 'Himalayas'];
+const COMPANIES = ['Swiggy', 'Razorpay', 'CRED', 'Meesho', 'Freshworks', 'Bosch', 'Groww', 'Nagarro', 'Paytm', 'InMobi', 'Amazon', 'Sarvam AI'];
+const SAMPLE = [
+  { company: 'Northlane Systems', title: 'Python Backend Developer', place: 'Pune', years: '0-2 years', score: '9.1' },
+  { company: 'Fernhill Labs', title: 'Associate ML Engineer', place: 'Bengaluru', years: 'Fresher', score: '8.7' },
+  { company: 'Marigold AI', title: 'AI Engineer Intern', place: 'Remote', years: 'Fresher', score: '8.0' },
 ];
-
-const SOURCES = [
-  ['Job search services', ['JSearch', 'Adzuna', 'Jooble']],
-  ['Company career boards', ['Greenhouse', 'Lever', 'Ashby', 'Amazon Jobs']],
-  ['Optional, off until you turn them on', ['Internshala', 'Indeed and LinkedIn']],
-];
-
-const PHONE = { review: [780, 1500], tracker: [780, 1240] };
-
-// A real screen of the app, with sample jobs. Phones get the phone layout, so it stays readable.
-const Shot = ({ name, width, height, phone, alt }) => (
-  <picture>
-    <source media="(max-width: 47.5rem)" srcSet={`/landing/${name}-phone.webp`} width={phone[0]} height={phone[1]} />
-    <img className="shot" src={`/landing/${name}.webp`} width={width} height={height} alt={alt} loading="lazy" />
-  </picture>
-);
+const LEFT_OUT = [['Senior ML Engineer', 'asks for 5+ years'], ['Data Scientist, Toronto', 'not in India'], ['AI Engineer', 'does not say how much experience']];
 
 // The first page a signed-out visitor sees.
 const Landing = ({ config }) => {
   const canRegister = config?.signup_open !== false;   // unknown while the server wakes up: the next page decides
-  const primary = canRegister
-    ? <Link to="/register" className="btn btn-primary lp-btn">Create an account</Link>
-    : <Link to="/signin" className="btn btn-primary lp-btn">Sign in</Link>;
+  const start = canRegister ? ['/register', 'Create an account'] : ['/signin', 'Sign in'];
 
   return (
     <div className="landing">
       <a className="lp-skip" href="#main">Skip to content</a>
-      <header className="lp-hero">
-        <PaperPlaneSky />
-        <div className="lp-wrap lp-nav">
-          <Link to="/" className="brand" aria-label="Autopilot home"><BrandGlyph size={24} /><span>Autopilot</span></Link>
-          <nav className="lp-links" aria-label="Main">
-            <a href="#score" className="navword lp-wide">How it scores</a>
-            <a href="/workflow.html" target="_blank" rel="noopener" className="navword lp-wide">Workflow map</a>
-            <Link to="/signin" className="navword lp-signin">Sign in</Link>
+      <div className="lp-top">
+        <header className="lp-wrap lp-nav">
+          <Link to="/" className="brand" aria-label="Autopilot home"><BrandGlyph size={28} /><span>Autopilot</span></Link>
+          <nav aria-label="Main">
+            <a href="#fit" className="lp-wide">How matching works</a>
+            <a href="#where" className="lp-wide">Where it looks</a>
+            <a href="#assistant" className="lp-wide">Assistant</a>
           </nav>
-        </div>
-        <div className="lp-wrap lp-lead">
-          <h1>Send your resume where it fits.</h1>
-          <p>Autopilot finds jobs, scores them against your resume, then asks you.</p>
-          <div className="lp-actions">
-            {primary}
-            <a href="#review" className="btn btn-outline lp-btn">See it work</a>
+          <Link to="/signin" className="btn btn-primary">Sign in</Link>
+        </header>
+
+        <div className="lp-wrap lp-hero">
+          <div className="lp-lead">
+            <h1>Find the job that fits you</h1>
+            <p>Set your role, experience and city once. Autopilot searches Indian job boards and shows only what you can apply for.</p>
+            <Link to={start[0]} className="lp-search">
+              <Search size={20} aria-hidden="true" /><span>AI/ML Engineer, Fresher, Pune</span><b className="btn btn-primary">{start[1]}</b>
+            </Link>
+            <dl className="lp-facts">
+              <div><dt>40+</dt><dd>company career pages checked directly</dd></div>
+              <div><dt>0</dt><dd>applications sent without your yes</dd></div>
+            </dl>
+          </div>
+          <div className="lp-stage">
+            <img src="/photos/window.webp" width="560" height="580" alt="A person at a desk by a large window, reading on a laptop" fetchPriority="high" />
+            <div className="lp-float lp-float-a"><AssistantMark size={34} /><span><strong>3 new fresher jobs</strong><small>in Pune and remote</small></span></div>
+            <div className="lp-float lp-float-b">
+              <CompanyTile name="Fernhill Labs" />
+              <span><strong>Associate ML Engineer</strong><small>Bengaluru, Fresher</small></span>
+              <b>8.7</b>
+            </div>
           </div>
         </div>
-      </header>
+      </div>
 
       <main id="main">
-        <section className="lp-wrap lp-review" id="review">
-          <div className="lp-head">
-            <h2>One job at a time, best match first</h2>
-            <p>Each job comes with its score, the skills you have and the ones you are missing. Approve it, skip it, or leave it for later.</p>
-          </div>
-          <Shot name="review" width={2640} height={1320} phone={PHONE.review} alt="The review screen: a Python Backend Developer job scored 9.1, with matched skills and an Approve button. Sample jobs." />
-        </section>
-
-        <section className="lp-wrap lp-score" id="score">
-          <h2>Five things make up the score</h2>
-          <dl>
-            {PARTS.map(([weight, name, line]) => (
-              <div key={name}>
-                <dt>{name}</dt>
-                <dd className="lp-weight">{weight}<small>%</small></dd>
-                <dd className="lp-line">{line}</dd>
-              </div>
-            ))}
-          </dl>
-          <p className="lp-note">These are the starting weights. You can change them in Settings.</p>
-        </section>
-
-        <section className="lp-band">
-          <div className="lp-wrap lp-sources">
-            <div className="lp-head">
-              <h2>Many job boards, one list</h2>
-              <p>The same opening on three sites shows up once.</p>
-            </div>
-            <ul>
-              {SOURCES.map(([group, names]) => (
-                <li key={group}><h3>{group}</h3><p>{names.join(', ')}</p></li>
-              ))}
-            </ul>
-          </div>
-        </section>
-
-        <section className="lp-wrap lp-tracker">
-          <Shot name="tracker" width={2640} height={1360} phone={PHONE.tracker} alt="The tracker: job cards in columns from To Apply to Offer. Sample jobs." />
-          <div className="lp-head">
-            <h2>Know where every application stands</h2>
-            <p>Drag a card from To Apply to Interview. Your search stays in one place.</p>
-          </div>
-        </section>
-
-        <section className="lp-close">
+        <section className="lp-strip">
           <div className="lp-wrap">
-            <h2>Nothing is sent until you say yes.</h2>
-            <p>Autopilot prepares an application only after you approve the job.</p>
-            {primary}
+            <h2>We read the career pages of</h2>
+            <ul>{COMPANIES.map((c) => <li key={c}>{c}</li>)}</ul>
+          </div>
+        </section>
+
+        <section className="lp-wrap lp-fit" id="fit">
+          <div className="lp-copy">
+            <h2>A fresher should not see “5+ years”</h2>
+            <p>Many ads hide the experience they want deep in the text. Autopilot reads the whole posting, then keeps or drops the job, and tells you why.</p>
+            <Link to={start[0]} className="btn btn-primary">{start[1]}</Link>
+          </div>
+          <div className="lp-board" role="img" aria-label="Example: three jobs that fit a fresher in India are kept, three that do not fit are left out">
+            <table>
+              <thead><tr><th>Job</th><th>City</th><th>Experience</th><th>Match</th></tr></thead>
+              <tbody>
+                {SAMPLE.map((j) => (
+                  <tr key={j.title}><td><CompanyTile name={j.company} size="sm" /><span><strong>{j.title}</strong><small>{j.company}</small></span></td><td>{j.place}</td><td>{j.years}</td><td><b>{j.score}</b></td></tr>
+                ))}
+              </tbody>
+            </table>
+            <ul>{LEFT_OUT.map(([t, why]) => <li key={t}><s>{t}</s> {why}</li>)}</ul>
+            <p>Example jobs</p>
+          </div>
+        </section>
+
+        <section className="lp-dark" id="assistant">
+          <div className="lp-wrap">
+            <div className="lp-copy">
+              <h2>Talk to it like a person</h2>
+              <p>Say it out loud, pauses and all. The assistant finds jobs, explains a score, tailors your resume and prepares the application.</p>
+              <p className="lp-promise"><Check size={18} aria-hidden="true" /> It asks before it changes anything.</p>
+            </div>
+            <div className="lp-chat" role="img" aria-label="Example conversation with the assistant">
+              <p className="me">Umm, any AI jobs in Pune for freshers?</p>
+              <p className="it"><AssistantMark size={28} phase="idle" /><span>Two fit you. The best is Python Backend Developer at Northlane Systems, 9.1 out of 10. You have Python, FastAPI and SQL.</span></p>
+              <p className="me">Approve that one.</p>
+              <div className="card-ask"><strong>Approve this job?</strong><span>I will tailor your resume and write a cover letter. Nothing is sent yet.</span><i>Approve</i><i>Cancel</i></div>
+            </div>
+          </div>
+        </section>
+
+        <section className="lp-wrap lp-where" id="where">
+          <h2>One search, all of these</h2>
+          <ul>{BOARDS.map((b) => <li key={b}>{b}</li>)}<li className="more">and 40+ company career pages</li></ul>
+          <p>The same job on three sites is shown once.</p>
+        </section>
+
+        <section className="lp-end">
+          <div className="lp-wrap">
+            <h2>Start with jobs you can actually get.</h2>
+            <Link to={start[0]} className="btn btn-go">{start[1]}</Link>
           </div>
         </section>
       </main>
 
       <footer className="lp-wrap lp-foot">
-        <span className="lp-mast"><BrandGlyph size={44} />Autopilot</span>
-        <nav aria-label="Footer">
-          <a href="#review">Reviewing jobs</a>
-          <a href="#score">How it scores</a>
-          <a href="/workflow.html" target="_blank" rel="noopener">Workflow map</a>
-          <Link to="/signin">Sign in</Link>
-        </nav>
+        <Link to="/" className="brand"><BrandGlyph size={24} /><span>Autopilot</span></Link>
+        <nav aria-label="Footer"><a href="/workflow.html" target="_blank" rel="noopener">How the system works</a><Link to="/signin">Sign in</Link></nav>
+        <small>Photograph: Matthew Henry, StockSnap (CC0). Company names show where we look for jobs; they do not endorse this site.</small>
       </footer>
     </div>
   );
