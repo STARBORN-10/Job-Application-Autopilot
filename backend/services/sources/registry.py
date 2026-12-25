@@ -8,6 +8,7 @@ from services.sources.adzuna import AdzunaSource
 from services.sources.amazon import AmazonJobsSource
 from services.sources.ats import DEFAULT_ATS_COMPANIES, AtsBoardsSource
 from services.sources.base import JobSource
+from services.sources.himalayas import HimalayasSource
 from services.sources.internshala import InternshalaSource
 from services.sources.jobspy_source import JobSpySource
 from services.sources.jooble import JoobleSource
@@ -27,6 +28,7 @@ ALL_SOURCES: list[JobSource] = [
     ShineSource(),
     InternshalaSource(),
     SmartRecruitersSource(),
+    HimalayasSource(),
     JobSpySource(),
 ]
 
