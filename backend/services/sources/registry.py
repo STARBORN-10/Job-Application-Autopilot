@@ -12,6 +12,7 @@ from services.sources.internshala import InternshalaSource
 from services.sources.jobspy_source import JobSpySource
 from services.sources.jooble import JoobleSource
 from services.sources.jsearch import JSearchSource
+from services.sources.smartrecruiters import SmartRecruitersSource
 from services.sources.shine import ShineSource
 
 SOURCES_SETTINGS_KEY = "sources"          # {"<name>": {"enabled": bool}}
@@ -25,6 +26,7 @@ ALL_SOURCES: list[JobSource] = [
     AmazonJobsSource(),
     ShineSource(),
     InternshalaSource(),
+    SmartRecruitersSource(),
     JobSpySource(),
 ]
 
