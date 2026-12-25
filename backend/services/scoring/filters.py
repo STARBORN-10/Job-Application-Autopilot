@@ -1,8 +1,10 @@
 """
 Hard filters (no AI): a job that fails one is not scored or saved.
 
-- experience: the posting explicitly requires more years than the configured maximum (V1 behaviour)
-- location: clearly outside the preferred locations (unclear locations pass; remote handled)
+- experience: the posting requires more years than the user has; for people early in their career also a senior title,
+  a job "for experienced professionals", or a short ad that does not say (setting unknown_experience)
+- location: outside the preferred locations. Someone who wants India only gets places we can recognise as India (or
+  remote work that people in India may take); an ad with no location at all passes
 - job type: a known type that is not in the preferred types (when any are set)
 - blocked company / blocked keyword (settings, case-insensitive whole-word match)
 """
@@ -32,21 +34,43 @@ def _contains_word(haystack: str, needle: str) -> bool:
     return bool(re.search(rf"(?<![a-z0-9]){re.escape(needle.lower())}(?![a-z0-9])", haystack.lower()))
 
 
-def experience_filter(min_years: Optional[float], settings) -> FilterResult:
-    if not settings.filter_enabled or min_years is None:
-        return FilterResult("experience", True, "no explicit minimum" if min_years is None else "filter disabled")
+EARLY_CAREER_YEARS = 2
+
+
+def experience_filter(min_years: Optional[float], settings, level: str = "unknown", snippet: bool = False) -> FilterResult:
+    if not settings.filter_enabled:
+        return FilterResult("experience", True, "filter disabled")
+    early = settings.max_years_experience <= EARLY_CAREER_YEARS
+    if early and level == "senior" and not min_years:
+        return FilterResult("experience", False, "a senior role by its title")
+    if min_years is None:
+        if early and level == "mid":
+            return FilterResult("experience", False, "for people who already have experience")
+        if early and snippet and getattr(settings, "unknown_experience", "hide") == "hide" and level == "unknown":
+            return FilterResult("experience", False, "the short ad does not say how much experience it wants")
+        return FilterResult("experience", True, "no explicit minimum")
     if min_years > settings.max_years_experience:
         return FilterResult("experience", False,
                             f"requires {min_years:g}y, more than your maximum of {settings.max_years_experience}y")
     return FilterResult("experience", True, f"requires {min_years:g}y")
 
 
-def run_hard_filters(job, settings, min_years: Optional[float]) -> list[FilterResult]:
-    results = [experience_filter(min_years, settings)]
+def location_filter(job, settings) -> FilterResult:
+    prefs = geo.split_preferences(settings.preferred_locations)
+    place = job.location or "not specified"
+    verdict = geo.location_match(job.location, prefs)
+    ok, detail = verdict != "mismatch", f"'{place}' is {verdict} for '{settings.preferred_locations}'"
+    if ok and geo.wants_only_india(prefs) and not geo.mentions_india(job.location):
+        if verdict == "unknown" and geo.has_place(job.location):
+            ok, detail = False, f"'{place}' is not a place we recognise in India"
+        elif geo.abroad_only(job.title, job.description):
+            ok, detail = False, "only for people living in another country"
+    return FilterResult("location", ok, detail)
 
-    verdict = geo.location_match(job.location, geo.split_preferences(settings.preferred_locations))
-    results.append(FilterResult("location", verdict != "mismatch",
-                                f"'{job.location or 'not specified'}' is {verdict} for '{settings.preferred_locations}'"))
+
+def run_hard_filters(job, settings, min_years: Optional[float], level: str = "unknown") -> list[FilterResult]:
+    snippet = (getattr(job, "description_quality", None) or "full") == "snippet"
+    results = [experience_filter(min_years, settings, level, snippet), location_filter(job, settings)]
 
     wanted_types = [normalize_job_type(t) for t in _csv(getattr(settings, "preferred_job_types", ""))]
     job_type = normalize_job_type(job.job_type)

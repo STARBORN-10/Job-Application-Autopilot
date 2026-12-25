@@ -1,6 +1,6 @@
 import json
 from pydantic import BaseModel, Field, field_validator
-from typing import Optional, List, Any
+from typing import Literal, Optional, List, Any
 from datetime import datetime
 
 # ---------------------------------------------------------------------------
@@ -57,6 +57,8 @@ class JobUpdate(BaseModel):
 
 class JobResponse(JobBase):
     id: int
+    fits: bool = True                          # still matches the user's experience, location and other filters
+    fit_reason: Optional[str] = None           # why not, in plain words
     posted_date: Optional[datetime]
     date_found: Optional[datetime]
     source_names: List[str] = Field(default_factory=list)
@@ -141,6 +143,8 @@ class GeneralSettings(BaseModel):
     active_role: str = "AI/ML Engineer"
     max_years_experience: int = 1
     filter_enabled: bool = True
+    # Jobs whose short ad does not say how much experience it wants: "hide" (safe for freshers) or "show"
+    unknown_experience: Literal["hide", "show"] = "hide"
     # V2 hard filters (empty = no restriction)
     preferred_job_types: str = ""          # e.g. "Full-time, Internship"
     blocked_companies: str = ""            # comma-separated, case-insensitive

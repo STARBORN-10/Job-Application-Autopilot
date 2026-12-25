@@ -38,6 +38,7 @@ from services.scoring import facts as facts_mod, profile as profile_mod, weights
 from services.scoring.engine import score_job
 from services.scoring.filters import first_failure, run_hard_filters
 from services.scoring.writer import write_cover_letter
+from services import experience as experience_mod
 from services.sources import registry
 from services.sources.base import SourceQuery
 from services.sources.runner import run_sources
@@ -154,7 +155,8 @@ def _new_summary() -> Dict[str, Any]:
 
 
 SHORT_LABELS = {"jsearch": "JSearch", "adzuna": "Adzuna", "jooble": "Jooble", "ats": "Career boards",
-                "internshala": "Internshala", "jobspy": "Indeed/LinkedIn"}
+                "internshala": "Internshala", "jobspy": "Indeed/LinkedIn", "shine": "Shine", "amazon": "Amazon Jobs",
+                "smartrecruiters": "SmartRecruiters", "himalayas": "Himalayas"}
 
 
 def _per_source(summary: Dict[str, Any], name: Optional[str]) -> Dict[str, int]:
@@ -203,6 +205,7 @@ def build_query(settings: schemas.GeneralSettings) -> SourceQuery:
         locations=geo.split_preferences(settings.preferred_locations),
         max_age_days=getattr(settings, "max_job_age_days", 30) or 30,
         country_code=jsearch_service.infer_country_code(settings.preferred_locations) or "in",
+        max_years=settings.max_years_experience if settings.filter_enabled else None,
     )
 
 
@@ -281,7 +284,7 @@ def _run(db, summary: Dict[str, Any], http_client, telegram_client, only_sources
                 _detail(summary, job, "duplicate_skipped", reason=f"Already exists in database (ID: {duplicate.id})")
                 continue
             facts = facts_mod.heuristic_facts(job)
-            filters = run_hard_filters(job, settings, _min_years(job, facts))
+            filters = run_hard_filters(job, settings, _min_years(job, facts), facts.level)
             if _filtered_out(summary, filtered, job, filters):
                 continue
             candidates.append((job, facts, filters, score_job(job, facts, profile, settings, weights, filters)))
@@ -301,7 +304,7 @@ def _run(db, summary: Dict[str, Any], http_client, telegram_client, only_sources
                 try:
                     facts = facts_mod.llm_facts(job, fallback=facts)
                     summary["ai_evaluated"] += 1
-                    filters = run_hard_filters(job, settings, _min_years(job, facts))
+                    filters = run_hard_filters(job, settings, _min_years(job, facts), facts.level)
                     if _filtered_out(summary, filtered, job, filters):
                         continue
                     result = score_job(job, facts, profile, settings, weights, filters)
@@ -373,9 +376,16 @@ def _compact(summary: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def _min_years(job, facts) -> Optional[float]:
-    """Explicit experience field first (V1 rule); otherwise the (verified) facts."""
+    """
+    The highest bar anyone found: the experience field, the words of the posting, and the (verified) facts.
+    A posting that says freshers may apply stays at 0.
+    """
     explicit = extract_minimum_experience_years(job.experience)
-    return explicit if explicit is not None else facts.min_years
+    stated = experience_mod.read(job.title, job.description)
+    if stated.fresher and not explicit:
+        return 0.0
+    known = [y for y in (explicit, stated.min_years, facts.min_years) if y is not None]
+    return max(known) if known else None
 
 
 def _detail(summary: Dict[str, Any], job, status: str, **extra) -> None:

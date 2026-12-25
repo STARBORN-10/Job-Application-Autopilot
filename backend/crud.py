@@ -334,6 +334,7 @@ def get_general_settings(db: Session) -> schemas.GeneralSettings:
         active_role=data.get("active_role", exp_settings.active_role or defaults.active_role),
         max_years_experience=int(data.get("max_years_experience", exp_settings.max_years_experience)),
         filter_enabled=bool(data.get("filter_enabled", exp_settings.filter_enabled)),
+        unknown_experience="show" if data.get("unknown_experience") == "show" else "hide",
         preferred_job_types=data.get("preferred_job_types", defaults.preferred_job_types),
         blocked_companies=data.get("blocked_companies", defaults.blocked_companies),
         blocked_keywords=data.get("blocked_keywords", defaults.blocked_keywords),

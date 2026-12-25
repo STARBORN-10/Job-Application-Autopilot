@@ -7,7 +7,7 @@ Each part is a value between 0 and 1; the score is the weighted sum (weights add
   missing confidence, so a short snippet can neither make nor break a job.
 - role: title vs. the active role and the resume's preferred roles (services/matching.py).
 - experience: required years / level vs. the candidate's years.
-- preferences: location fit and preferred job type.
+- preferences: location fit (a city the user named beats "somewhere in India") and preferred job type.
 - freshness: 1.0 when posted in the last 3 days, falling to 0 at the maximum job age.
 
 Relevance caps: the eligibility parts (experience, preferences, freshness) are full for most fresher
@@ -94,6 +94,9 @@ def _preferences_part(job, facts: JobFacts, settings) -> tuple[float, dict]:
     prefs = geo.split_preferences(settings.preferred_locations)
     verdict = geo.location_match(job.location, prefs)
     location_value = {"match": 1.0, "unknown": 0.6, "mismatch": 0.0}[verdict]
+    wanted_cities = set().union(*(geo.cities_in(p) for p in prefs)) if prefs else set()
+    if verdict == "match" and wanted_cities and not (geo.cities_in(job.location) & wanted_cities) and not geo.is_remote(job.location):
+        location_value = 0.6
     wants_remote = any(p.lower() == "remote" for p in prefs)
     if wants_remote and facts.work_mode == "remote":
         location_value = 1.0
