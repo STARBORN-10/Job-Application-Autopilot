@@ -5,8 +5,7 @@ Boards list every opening of a company, worldwide and in every department, so re
 to the user's preferred locations (by location text; Lever's country field is used when present)
 and to the active role (title / description relevance).
 """
-import os
-import time
+from concurrent.futures import ThreadPoolExecutor
 
 from schemas import JobCreate
 from services import geo, matching
@@ -29,6 +28,23 @@ DEFAULT_ATS_COMPANIES = [
     {"provider": "lever", "token": "zeta", "name": "Zeta"},
     {"provider": "ashby", "token": "notion", "name": "Notion"},
     {"provider": "ashby", "token": "openai", "name": "OpenAI"},
+    # Added in December 2026 after checking that each one lists openings in India.
+    {"provider": "greenhouse", "token": "inmobi", "name": "InMobi"},
+    {"provider": "greenhouse", "token": "glance", "name": "Glance"},
+    {"provider": "greenhouse", "token": "hackerrank", "name": "HackerRank"},
+    {"provider": "greenhouse", "token": "rubrik", "name": "Rubrik"},
+    {"provider": "greenhouse", "token": "druva", "name": "Druva"},
+    {"provider": "greenhouse", "token": "twilio", "name": "Twilio"},
+    {"provider": "greenhouse", "token": "observeai", "name": "Observe.AI"},
+    {"provider": "greenhouse", "token": "elastic", "name": "Elastic"},
+    {"provider": "lever", "token": "hevodata", "name": "Hevo Data"},
+    {"provider": "lever", "token": "mindtickle", "name": "MindTickle"},
+    {"provider": "lever", "token": "jumpcloud", "name": "JumpCloud"},
+    {"provider": "lever", "token": "fampay", "name": "FamPay"},
+    {"provider": "ashby", "token": "lyzr", "name": "Lyzr AI"},
+    {"provider": "ashby", "token": "ema", "name": "Ema"},
+    {"provider": "ashby", "token": "atlan", "name": "Atlan"},
+    {"provider": "ashby", "token": "smallest", "name": "Smallest AI"},
 ]
 
 URLS = {
@@ -38,43 +54,41 @@ URLS = {
 }
 
 
-def _delay() -> float:
-    try:
-        return max(0.0, float(os.getenv("ATS_REQUEST_DELAY_SECONDS", "0.5")))
-    except ValueError:
-        return 0.5
-
-
 class AtsBoardsSource(JobSource):
     name = "ats"
     label = "Company career boards (Greenhouse / Lever / Ashby)"
     description = ("Public job boards of the companies in your list. No key needed. Full descriptions. "
                    "Filtered to your preferred locations and active role.")
     live_listings = True
-    max_requests_per_run = 25
+    max_requests_per_run = 40
 
     def fetch(self, query: SourceQuery, ctx: FetchContext):
-        companies = ctx.settings.get("ats_companies") or DEFAULT_ATS_COMPANIES
+        companies = [c for c in (ctx.settings.get("ats_companies") or DEFAULT_ATS_COMPANIES)
+                     if c.get("provider") in URLS and c.get("token")][: self.max_requests_per_run]
         jobs: list[JobCreate] = []
         failures: list[str] = []
-        for i, company in enumerate(companies[: self.max_requests_per_run]):
-            if i:
-                time.sleep(_delay())
-            provider, token = company.get("provider"), company.get("token")
-            if provider not in URLS or not token:
-                continue
-            label = f"{provider}:{token}"
+        for _ in companies:
+            ctx.request()                    # counted here, in one thread: the counter lives in the database
+        quiet = FetchContext(client=ctx.client, request=lambda: None)
+
+        def load(company: dict):
+            """One board. A broken one (renamed, removed) must not hide the others."""
+            label = f"{company['provider']}:{company['token']}"
             try:
-                response = http_get(ctx, URLS[provider].format(token=token), label, timeout=30.0)
-                data = response.json()
-            except (SourceError, ValueError) as exc:
-                # One broken board (renamed, removed) must not hide the others.
-                failures.append(f"{label} ({exc})" if isinstance(exc, SourceError) else f"{label} (bad JSON)")
-                continue
-            name = company.get("name") or token
-            raw = {"greenhouse": self._greenhouse, "lever": self._lever, "ashby": self._ashby}[provider](data, name)
-            jobs.extend(j for j in raw if self._keep(j, query))
-        if failures and not jobs and len(failures) == len(companies[: self.max_requests_per_run]):
+                return company, http_get(quiet, URLS[company["provider"]].format(token=company["token"]), label, timeout=30.0).json(), None
+            except SourceError as exc:
+                return company, None, f"{label} ({exc})"
+            except ValueError:
+                return company, None, f"{label} (bad JSON)"
+
+        with ThreadPoolExecutor(max_workers=6) as pool:       # different companies: a few at a time is polite
+            for company, data, problem in pool.map(load, companies):
+                if problem:
+                    failures.append(problem)
+                    continue
+                read = {"greenhouse": self._greenhouse, "lever": self._lever, "ashby": self._ashby}[company["provider"]]
+                jobs.extend(j for j in read(data, company.get("name") or company["token"]) if self._keep(j, query))
+        if failures and not jobs and len(failures) == len(companies):
             raise SourceTransientError("All ATS boards failed: " + "; ".join(failures[:5]))
         ctx.warnings.extend(failures)
         return jobs
