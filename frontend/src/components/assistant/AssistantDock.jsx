@@ -27,21 +27,22 @@ const PHASE_LABEL = {
 const AssistantDock = () => {
   const { pathname } = useLocation();
   const { open, setOpen, phase, turns, messages, busy, unavailable, status, screenJob, send, newChat, recording, recorder,
-    voiceReady, startRecording } = useAssistant();
+    voiceReady, startRecording, handsFree, setHandsFree } = useAssistant();
   const [seenTurns, setSeenTurns] = useState(0);
   const launcherRef = useRef(null);
   const onPage = pathname === '/assistant';
   const showing = open && !onPage;
 
-  // Answers that finish while the panel is closed leave a dot on the dial.
+  // Answers that finish while the panel is closed leave a dot on the button.
   if ((showing || onPage) && seenTurns !== turns) setSeenTurns(turns);
   const unread = turns > seenTurns;
 
   const close = useCallback(() => {
+    setHandsFree(false);
     if (recording) recorder.cancel();     // never keep the mic on behind a closed panel
     setOpen(false);
     requestAnimationFrame(() => launcherRef.current?.focus({ preventScroll: true }));
-  }, [recording, recorder, setOpen]);
+  }, [recording, recorder, setOpen, setHandsFree]);
 
   // Ctrl+/ (Cmd+/) opens and closes it from anywhere.
   useEffect(() => {
@@ -72,7 +73,8 @@ const AssistantDock = () => {
           )}
           <button type="button" ref={launcherRef} className="dock-open" onClick={() => setOpen(true)}
             aria-label="Open the assistant" title="Ask the assistant (Ctrl + /)">
-            <AssistantMark size={52} phase={phase} />
+            <AssistantMark size={34} phase={phase} />
+            <span className="dock-word">Assistant</span>
             {(unread || phase === 'approval') && <span className="dock-dot" />}
           </button>
         </div>
@@ -93,7 +95,7 @@ const AssistantDock = () => {
         <AssistantMark size={36} phase={phase} />
         <div className="min0 dock-title">
           <strong>Assistant</strong>
-          <span className="small muted" role="status">{unavailable ? 'Not available' : PHASE_LABEL[phase]}</span>
+          <span className="small muted" role="status">{unavailable ? 'Not available' : handsFree && phase === 'idle' ? 'Keep talking is on' : PHASE_LABEL[phase]}</span>
         </div>
         <SpeakToggle />
         <button type="button" className="icon-btn" onClick={newChat} disabled={busy || messages.length === 0}
@@ -105,6 +107,7 @@ const AssistantDock = () => {
       <Conversation welcome={(
         <div className="dock-welcome">
           <p className="dock-hello">{screenJob ? 'Ask about the job on your screen.' : 'What do you want to do?'}</p>
+          {voiceReady && <p className="muted small">Tap the microphone and speak normally. It waits while you think and stops when you are done.</p>}
           {unavailable
             ? <p className="muted small">{status.message || 'The assistant is not set up on the server yet.'}</p>
             : (
