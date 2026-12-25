@@ -4,15 +4,10 @@ import html
 import re
 from typing import Optional
 
+from services import experience, geo
+
 _TAG_RE = re.compile(r"<[^>]+>")
 _BLOCK_TAG_RE = re.compile(r"</?(?:p|div|br|li|ul|ol|h[1-6]|tr)[^>]*>", re.IGNORECASE)
-
-_EXPERIENCE_RE = re.compile(
-    r"(\d+(?:\.\d+)?\s*\+?\s*(?:(?:to|-|–)\s*\d+(?:\.\d+)?\s*)?(?:years?|yrs?))"
-    r"(?:\s*(?:of\s+)?(?:[\w-]+\s+){0,2}?(?:experience|exp)\b)?",
-    re.IGNORECASE,
-)
-
 
 def strip_html(text: Optional[str]) -> str:
     """HTML (possibly entity-escaped, as Greenhouse returns it) -> readable plain text."""
@@ -25,6 +20,14 @@ def strip_html(text: Optional[str]) -> str:
     t = re.sub(r"[ \t\r\f\v]+", " ", t)
     t = re.sub(r"\n\s*\n+", "\n\n", t)
     return t.strip()
+
+
+def in_india(location: Optional[str]) -> str:
+    """For sources that only list India: 'Anand, Gujarat' -> 'Anand, Gujarat, India', so small towns are recognised."""
+    place = strip_html(location)
+    if geo.mentions_india(place) or geo.mentions_foreign(place):
+        return place
+    return f"{place}, India" if place else "India"
 
 
 def parse_datetime(value) -> Optional[datetime.datetime]:
@@ -48,18 +51,9 @@ def parse_datetime(value) -> Optional[datetime.datetime]:
         return None
 
 
-def experience_from_text(*texts: Optional[str]) -> Optional[str]:
-    """First experience phrase such as '3-4 Years' or '2+ years' found in the given texts."""
-    for text in texts:
-        if not text:
-            continue
-        lowered = text.lower()
-        if re.search(r"\b(fresher|freshers|no experience required|entry[- ]level)\b", lowered):
-            return "Fresher"
-        match = _EXPERIENCE_RE.search(text)
-        if match:
-            return re.sub(r"\s+", " ", match.group(1)).strip()
-    return None
+def experience_from_text(title: Optional[str], description: Optional[str] = None) -> Optional[str]:
+    """What the posting asks for ('Fresher', '2-4 years', '5+ years'), or None when it does not say."""
+    return experience.read(title, description).label
 
 
 _JOB_TYPES = [

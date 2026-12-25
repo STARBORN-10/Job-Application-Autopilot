@@ -11,9 +11,11 @@ import httpx
 
 try:
     from schemas import JobCreate
+    from services import experience
     from services.sources.common import parse_datetime
 except ImportError:
     from backend.schemas import JobCreate
+    from backend.services import experience
     from backend.services.sources.common import parse_datetime
 
 logger = logging.getLogger("jsearch_service")
@@ -79,6 +81,10 @@ COUNTRY_CODES = {
 }
 
 
+COUNTRY_NAMES = {"in": "India", "us": "United States", "gb": "United Kingdom", "ca": "Canada", "au": "Australia", "de": "Germany",
+                 "fr": "France", "sg": "Singapore", "ae": "UAE", "nl": "Netherlands", "ie": "Ireland", "es": "Spain"}
+
+
 def infer_country_code(preferred_locations: Optional[str]) -> Optional[str]:
     """Return an ISO country code if any preferred location names a known country, else None."""
     if not preferred_locations:
@@ -130,6 +136,9 @@ def extract_location(raw_job: Dict[str, Any]) -> str:
     country = raw_job.get("job_country")
     is_remote = bool(raw_job.get("job_is_remote"))
 
+    if isinstance(country, str):                     # "IN" / "CA" are also US state codes: write the country in words
+        country = COUNTRY_NAMES.get(country.strip().lower(), country)
+
     parts = [p.strip() for p in [city, state, country] if p and isinstance(p, str) and p.strip()]
     location_str = ", ".join(parts) if parts else ""
 
@@ -141,43 +150,27 @@ def extract_location(raw_job: Dict[str, Any]) -> str:
 
 def extract_experience_text(raw_job: Dict[str, Any]) -> Optional[str]:
     """
-    Extracts experience requirements from structured JSearch fields or highlights.
-    Returns a human-readable experience string (e.g. '0-1 years', '2 years', 'Fresher').
+    Experience the job asks for ("0-1 years", "2+ years", "Fresher"). The words of the posting come first: the
+    structured "no experience required" flag is often wrong, so it only counts when the text does not say otherwise.
     """
+    highlights = raw_job.get("job_highlights")
+    quals = highlights.get("Qualifications") if isinstance(highlights, dict) else None
+    lines = [q for q in quals if isinstance(q, str)] if isinstance(quals, list) else []
+    desc = raw_job.get("job_description")
+    stated = experience.read(raw_job.get("job_title"), "\n".join([*lines, desc if isinstance(desc, str) else ""]))
+    if stated.label:
+        return stated.label
+
     req_exp = raw_job.get("job_required_experience")
     if isinstance(req_exp, dict):
-        if req_exp.get("no_experience_required") is True:
-            return "Fresher"
-
         months = req_exp.get("required_experience_in_months")
-        if months is not None and isinstance(months, (int, float)) and months > 0:
+        if isinstance(months, (int, float)) and months > 0:
             if months < 12:
                 return f"{int(months)} months"
             years = months / 12.0
             return f"{int(years)} year{'s' if years > 1 else ''}" if years.is_integer() else f"{years:g} years"
-
-    # Fallback: scan qualifications highlights if available
-    highlights = raw_job.get("job_highlights")
-    if isinstance(highlights, dict):
-        quals = highlights.get("Qualifications")
-        if isinstance(quals, list):
-            for qual in quals:
-                if isinstance(qual, str):
-                    match = re.search(r'(\d+\+?\s*(?:to|-)?\s*\d*\s*(?:years?|yrs?|months?))', qual, re.IGNORECASE)
-                    if match:
-                        return match.group(1).strip()
-
-    # Fallback: the API no longer always returns structured experience, so scan the description
-    # for phrases like "3+ years of experience" or "2-4 years experience".
-    desc = raw_job.get("job_description")
-    if isinstance(desc, str) and desc:
-        match = re.search(
-            r'(\d+\s*\+?\s*(?:(?:to|-|–)\s*\d+\s*)?(?:years?|yrs?))\s*(?:of\s+)?(?:[\w-]+\s+){0,2}?experience',
-            desc, re.IGNORECASE,
-        )
-        if match:
-            return match.group(1).strip()
-
+        if req_exp.get("no_experience_required") is True:
+            return "Fresher"
     return None
 
 
@@ -251,6 +244,7 @@ def fetch_jobs(
     num_pages: int = 1,
     date_posted: str = "all",
     client: Optional[httpx.Client] = None,
+    early_career: bool = False,
 ) -> List[JobCreate]:
     """
     Queries JSearch API for job postings matching active_role and preferred_locations.
@@ -275,6 +269,8 @@ def fetch_jobs(
     country = infer_country_code(preferred_locations)
     if country:
         params["country"] = country
+    if early_career:
+        params["job_requirements"] = "no_experience,under_3_years_experience"
 
     logger.info(f"Initiating JSearch query: '{query}' (pages: {num_pages})")
 

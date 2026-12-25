@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from services import geo, llm
 from services.scoring.skills import extract_skills, normalize_skills, skill_in_text
-from services.sources.common import experience_from_text
+from services.experience import is_experienced_only, read as read_experience
 
 DESCRIPTION_PROMPT_CHARS = 3500
 LEVELS = ("intern", "junior", "mid", "senior", "unknown")
@@ -78,11 +78,11 @@ def level_from_title(title: str) -> str:
     t = (title or "").lower()
     if re.search(r"\b(intern|internship|trainee|apprentice)\b", t):
         return "intern"
-    if re.search(r"\b(senior|sr\.?|lead|principal|staff|architect|head|manager|director)\b", t):
+    if re.search(r"\b(senior|sr\.?|lead|principal|staff|architect|head|manager|director|iv|v|(?:sde|swe)[ -]?(?:3|4|iii))\b", t):
         return "senior"
     if re.search(r"\b(junior|jr\.?|graduate|fresher|entry|associate)\b", t):
         return "junior"
-    if re.search(r"\b(ii|iii|mid)\b", t):
+    if re.search(r"\b(ii|iii|mid|(?:sde|swe)[ -]?2)\b", t):
         return "mid"
     return "unknown"
 
@@ -100,8 +100,14 @@ def work_mode_of(job) -> str:
 
 def heuristic_facts(job) -> JobFacts:
     text = f"{job.title or ''}\n{job.description or ''}"
-    years = _years_from(job.experience) if job.experience else _years_from(experience_from_text(job.description))
+    stated = read_experience(job.title, job.description)
+    years = _years_from(job.experience) if job.experience else stated.min_years
+    # A source's "Fresher" tag never beats a posting that clearly asks for years.
+    if stated.min_years is not None and not stated.fresher and stated.min_years > (years or 0):
+        years = stated.min_years
     level = level_from_title(job.title)
+    if level == "unknown" and years is None and is_experienced_only(job.experience):
+        level = "mid"
     if level == "unknown" and years is not None:
         level = "junior" if years <= 1 else "mid" if years < 5 else "senior"
     return JobFacts(required_skills=extract_skills(text), min_years=years, level=level,

@@ -137,10 +137,10 @@ def run_all_jsearch_tests():
     # -----------------------------------------------------------------------
     print("\n--- 2. Testing extract_location ---")
     loc1 = extract_location({"job_city": "Bengaluru", "job_state": "Karnataka", "job_country": "IN"})
-    assert_test(loc1 == "Bengaluru, Karnataka, IN", "Standard city/state/country location")
+    assert_test(loc1 == "Bengaluru, Karnataka, India", "Standard city/state/country location")
 
     loc2 = extract_location({"job_city": "Pune", "job_country": "IN", "job_is_remote": True})
-    assert_test(loc2 == "Pune, IN (Remote)", "Remote flag appends to location")
+    assert_test(loc2 == "Pune, India (Remote)", "Remote flag appends to location")
 
     loc3 = extract_location({"job_is_remote": True})
     assert_test(loc3 == "Remote", "Pure remote defaults to 'Remote'")
@@ -164,7 +164,7 @@ def run_all_jsearch_tests():
     exp4 = extract_experience_text({
         "job_highlights": {"Qualifications": ["Requires at least 3 years experience with Python"]}
     })
-    assert_test(exp4 == "3 years", "Regex fallback extracts experience from qualifications")
+    assert_test(exp4 == "3+ years", "Text fallback extracts experience from qualifications")
 
     exp5 = extract_experience_text({})
     assert_test(exp5 is None, "Missing experience returns None without inventing values")
@@ -280,7 +280,7 @@ def run_all_jsearch_tests():
     assert_test(len(v2_jobs) == 2, "Parses jobs nested under data.jobs")
     assert_test(seen["url"].params.get("country") == "in", "Sends country=in for an India search")
     assert_test(v2_jobs[0].experience == "3+ years", "Experience extracted from description when API omits it")
-    assert_test(v2_jobs[1].experience is None, "No experience phrase -> None (not invented)")
+    assert_test(v2_jobs[1].experience == "Fresher", "An intern role is open to freshers")
     assert_test(_js.infer_country_code("Remote, Bangalore") is None, "Unknown location -> no country override")
     assert_test(_js.infer_country_code("Remote, UK") == "gb", "UK maps to gb")
 
