@@ -31,6 +31,10 @@ export const parseVoiceAnswer = (text) => {
   return null;
 };
 
+// "That's all, thanks" / "stop listening": the user is done talking.
+export const isGoodbye = (text) => /^(?:ok(?:ay)?[, ]+)?(?:that'?s (?:all|it)|stop listening|bye|goodbye|nothing else|no thanks?|thank you|thanks)(?:[, ]+(?:thanks?|thank you|bye|for now))*[.! ]*$/i
+  .test((text || '').trim());
+
 // "Skip this job" -> "Skip this job (job #12)" when job 12 is on screen. Only added when the message points at
 // something ("this", "this one") and does not already name a job; "this week" is about time, not a job.
 export const withScreenJob = (text, job) => {
@@ -61,7 +65,7 @@ export const pickVoice = (voices, savedName) => {
 };
 
 export const voiceLabel = (v) => `${v.name.replace(/^(Microsoft|Google)\s+/, '').replace(/\s+-\s+.*$/, '')
-  .replace(/\s*Online \(Natural\)/, ' (natural)')} · ${v.lang}`;
+  .replace(/\s*Online \(Natural\)/, ' (natural)')}, ${v.lang}`;
 
 // Best recording format this browser supports (Chrome/Edge/Firefox: webm/ogg opus; Safari: mp4).
 export const recordingType = () => {

@@ -1,15 +1,19 @@
 import React, { useEffect, useRef } from 'react';
-import { Mic, SendHorizontal, Square, Volume2, VolumeX, X } from 'lucide-react';
+import { Mic, Repeat, SendHorizontal, Square, Volume2, VolumeX, X } from 'lucide-react';
 import { useAssistant } from '../../context/contexts';
 import { Spinner } from '../Feedback';
+import AssistantMark from './AssistantMark';
 import { voiceLabel } from './voice';
+
+// What the user sees while speaking, so a thinking pause never feels like being cut off.
+const HEARING = { waiting: 'Listening. Go ahead.', speaking: 'I hear you...', pause: 'Take your time. I send it when you are done.' };
 
 const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
 // Message box with the mic, shared by the floating assistant and the Assistant page (`full` adds the voice picker).
 const Composer = ({ full = false, autoFocus = false }) => {
   const { draft, setDraft, send, busy, unavailable, recording, transcribing, recorder, speaker, voiceReady, micTitle,
-    startRecording } = useAssistant();
+    startRecording, handsFree, setHandsFree } = useAssistant();
   const inputRef = useRef(null);
   const locked = unavailable || recording || transcribing;
 
@@ -43,16 +47,20 @@ const Composer = ({ full = false, autoFocus = false }) => {
         </div>
       )}
       <form className="chat-input" onSubmit={(e) => { e.preventDefault(); send(); }}>
-        <textarea ref={inputRef} rows={1} value={draft} placeholder={placeholder} onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={onKeyDown} maxLength={1980} disabled={locked} aria-label="Message" />
+        {recording ? (
+          <div className="listening" role="status">
+            <AssistantMark size={34} phase="listening" />
+            <span>{HEARING[recorder.hearing]}<small>{mmss(recorder.seconds)}</small></span>
+          </div>
+        ) : <textarea ref={inputRef} rows={1} value={draft} placeholder={placeholder} onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={onKeyDown} maxLength={1980} disabled={locked} aria-label="Message" />}
         {recording ? (
           <>
-            <span className="rec-timer"><span className="rec-dot" /> {mmss(recorder.seconds)}</span>
             <button type="button" className="composer-btn" onClick={recorder.cancel} aria-label="Cancel recording" title="Cancel">
               <X size={18} />
             </button>
-            <button type="button" className="composer-btn composer-stop" onClick={recorder.stop} aria-label="Stop and send"
-              title="Stop and send" disabled={recorder.state === 'starting'}>
+            <button type="button" className="composer-btn composer-stop" onClick={recorder.stop} aria-label="Send now"
+              title="Send now (it also sends by itself when you stop talking)" disabled={recorder.state === 'starting'}>
               <Square size={14} fill="currentColor" />
             </button>
           </>
@@ -68,6 +76,12 @@ const Composer = ({ full = false, autoFocus = false }) => {
           </>
         )}
       </form>
+      {voiceReady && speaker.supported && (
+        <button type="button" className={`keep-talking${handsFree ? ' on' : ''}`} aria-pressed={handsFree}
+          onClick={() => { const next = !handsFree; setHandsFree(next); if (next && !recording && !busy) startRecording(); }}>
+          <Repeat size={14} aria-hidden="true" /> {handsFree ? 'Keep talking: on. Say "that\'s all" to stop' : 'Keep talking (hands-free)'}
+        </button>
+      )}
       {full && (
         <div className="chat-hint small muted">
           <span>Enter to send, Shift+Enter for a new line</span>

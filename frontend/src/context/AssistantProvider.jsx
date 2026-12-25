@@ -1,13 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { answerChatApproval, fetchChatStatus, fetchConversation, sendChatMessage, transcribeAudio } from '../api';
 import { useRecorder, useSpeaker } from '../components/assistant/useVoice';
-import { approvalSpeech, parseVoiceAnswer, withScreenJob } from '../components/assistant/voice';
+import { approvalSpeech, isGoodbye, parseVoiceAnswer, withScreenJob } from '../components/assistant/voice';
 import { AssistantContext, AssistantScreenContext, usePipeline } from './contexts';
 
 // The assistant's brain on the client. It lives above the pages, so the floating assistant and the full
 // Assistant page show the same conversation, and an answer keeps streaming while you move between pages.
 // - Text: each event from the server updates the last assistant message (tool steps, text, jobs, approval card).
 // - Voice: the mic records, the server turns it into text (Whisper), and the reply is read aloud by the browser.
+//   Listening ends by itself when the user stops talking; in "keep talking" mode it starts again after each reply.
 //   A waiting card can be answered by saying "confirm" or "cancel"; only these clear words count.
 // - screenJob: the job currently on screen, so "skip this job" works without typing its number.
 
@@ -41,6 +42,8 @@ const AssistantProvider = ({ children }) => {
   const [screenJob, setScreenJob] = useState(null);
   const epoch = useRef(0);                            // changes when another conversation is opened
   const speaker = useSpeaker();
+  const [handsFree, setHandsFree] = useState(false);  // keep talking: listen again after every spoken reply
+  const listenAgain = useRef(() => {});
 
   useEffect(() => {
     fetchChatStatus().then(setStatus).catch((err) => setStatus({ available: false, message: err.message }));
@@ -91,7 +94,9 @@ const AssistantProvider = ({ children }) => {
             approval: e.pending_approval ? { actions: e.pending_approval, answer: null } : m.approval,
           }));
           // Voice turn: read the answer aloud, or read the card back so nothing is approved unheard.
-          if (voice && epoch.current === startedIn) speaker.speak(e.pending_approval ? approvalSpeech(e.pending_approval) : e.reply);
+          if (voice && epoch.current === startedIn) {
+            speaker.speak(e.pending_approval ? approvalSpeech(e.pending_approval) : e.reply, () => listenAgain.current());
+          }
           break;
         case 'error':
           update(id, (m) => ({ ...m, streaming: false, error: e.message }));
@@ -149,6 +154,10 @@ const AssistantProvider = ({ children }) => {
     try {
       const { text } = await transcribeAudio(blob, filename);
       setTranscribing(false);
+      if (isGoodbye(text)) {                          // "that's all, thanks" ends the conversation, it is not a question
+        setHandsFree(false);
+        return;
+      }
       const decision = waiting ? parseVoiceAnswer(text) : null;
       if (decision) {
         setMessages((ms) => [...ms, { id: localId(), role: 'user', text, voice: true }]);
@@ -168,6 +177,10 @@ const AssistantProvider = ({ children }) => {
     speaker.stopSpeaking();
     recorder.start();
   };
+  useEffect(() => { listenAgain.current = () => { if (handsFree && recorder.state === 'idle') recorder.start(); }; });
+
+  // A word was misheard: put the sentence back in the box to correct it.
+  const editMessage = (text) => { setHandsFree(false); setDraft(text.replace(/ \(job #\d+\)$/, '')); };
 
   const newChat = useCallback(() => {
     epoch.current += 1;
@@ -205,7 +218,7 @@ const AssistantProvider = ({ children }) => {
   const value = {
     status, unavailable, conversationId, messages, loading, loadError, busy, transcribing, recording, draft, setDraft,
     open, setOpen, turns, screenJob, recorder, speaker, voiceReady, micTitle, phase,
-    send, answer, startRecording, newChat, openConversation,
+    handsFree, setHandsFree, editMessage, send, answer, startRecording, newChat, openConversation,
   };
   // Pages only need the setter; a separate, stable object keeps them from re-rendering on every token.
   const screen = useMemo(() => ({ setScreenJob }), []);

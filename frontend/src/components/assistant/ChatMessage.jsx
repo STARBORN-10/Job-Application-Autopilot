@@ -1,6 +1,8 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Bot, Check, CircleCheck, CircleX, Mic, ShieldCheck, TriangleAlert, X } from 'lucide-react';
+import { Check, CircleCheck, CircleX, Mic, Pencil, ShieldCheck, TriangleAlert, X } from 'lucide-react';
+import { useAssistant } from '../../context/contexts';
+import AssistantMark from './AssistantMark';
 import { ScoreBadge } from '../Badges';
 import { ErrorState, Spinner } from '../Feedback';
 import RichText from './RichText';
@@ -94,12 +96,16 @@ const TypingDots = () => (
 );
 
 const ChatMessage = ({ message, onAnswer, busy }) => {
+  const { editMessage } = useAssistant();
   if (message.role === 'user') {
     return (
       <div className="msg msg-user">
         <div className="bubble">
           {message.voice && <Mic size={13} className="bubble-voice" aria-label="Spoken" />}{message.text}
         </div>
+        {message.voice && (
+          <button type="button" className="icon-btn fix-words" onClick={() => editMessage(message.text)} disabled={busy} aria-label="Correct what I said" title="Heard it wrong? Correct it"><Pencil size={15} /></button>
+        )}
       </div>
     );
   }
@@ -107,7 +113,7 @@ const ChatMessage = ({ message, onAnswer, busy }) => {
   const waiting = streaming && !text && !approval;
   return (
     <div className="msg msg-assistant">
-      <div className="msg-avatar" aria-hidden="true"><Bot size={17} /></div>
+      <div className="msg-avatar" aria-hidden="true"><AssistantMark size={28} /></div>
       <div className="msg-body">
         {steps.length > 0 && <div className="tool-steps">{steps.map((s) => <ToolStep key={s.id} step={s} />)}</div>}
         {(text || waiting) && <div className="bubble">{text ? <RichText text={text} /> : <TypingDots />}</div>}
