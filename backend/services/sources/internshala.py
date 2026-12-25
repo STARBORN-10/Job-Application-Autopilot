@@ -1,5 +1,5 @@
 """
-Internshala (experimental scraper, OFF by default).
+Internshala: jobs and internships for students and freshers (public listing pages).
 
 Policy: only clean public listing pages (no query strings, no /api/ paths: robots.txt disallows
 those), one page of jobs and one of internships per run, at most one request per second, results
@@ -12,12 +12,12 @@ import re
 import time
 
 from schemas import JobCreate
+from services import matching
 from services.sources.base import FetchContext, JobSource, SourceError, SourceQuery, http_get
-from services.sources.common import experience_from_text, normalize_job_type, strip_html
+from services.sources.common import normalize_job_type, strip_html
 
 BASE = "https://internshala.com"
-USER_AGENT = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-              "(KHTML, like Gecko) Chrome/130.0 Safari/537.36")
+USER_AGENT = "JobApplicationAutopilot/2.0"      # we say who we are; the site allows its listing pages (robots.txt)
 
 # Role -> (jobs slug, internships slug). Unknown roles fall back to the role words.
 ROLE_SLUGS = {
@@ -38,7 +38,10 @@ def _slugify(text: str) -> str:
 
 def listing_urls(role: str) -> list[str]:
     jobs_slug, intern_slug = ROLE_SLUGS.get(role.strip().lower(), (_slugify(role), _slugify(role)))
-    return [f"{BASE}/jobs/{jobs_slug}-jobs", f"{BASE}/internships/{intern_slug}-internship"]
+    urls = [f"{BASE}/jobs/{jobs_slug}-jobs", f"{BASE}/internships/{intern_slug}-internship"]
+    if role.strip().lower() == "ai/ml engineer":
+        urls.append(f"{BASE}/jobs/artificial-intelligence-ai-jobs")
+    return urls
 
 
 def _text(fragment: str) -> str:
@@ -104,19 +107,23 @@ def _first_block(chunk: str, css_class: str) -> str:
 
 class InternshalaSource(JobSource):
     name = "internshala"
-    label = "Internshala (experimental scraper)"
-    description = ("Public Internshala listing pages for your role: one jobs page and one internships page "
-                   "per run, max 1 request/second, cached. Snippets only. May break if the site changes.")
+    label = "Internshala"
+    description = ("Fresher jobs and internships from Internshala's public pages for your role. At most three pages per "
+                   "run, one request a second, cached. Short descriptions. May break if the site changes.")
     experimental = True
-    default_enabled = False
     description_quality = "snippet"
-    max_requests_per_run = 2
+    max_requests_per_run = 3
 
     def fetch(self, query: SourceQuery, ctx: FetchContext):
         jobs: list[JobCreate] = []
         for url in listing_urls(query.role)[: self.max_requests_per_run]:
             jobs.extend(self._to_jobs(parse_listing(self._get(url, ctx))))
-        return jobs
+        # When a page has few results the site fills it with unrelated openings: keep the ones for this role.
+        kept: dict[str, JobCreate] = {}
+        for job in jobs:
+            if matching.is_relevant(re.sub(r"\binternship\b|\bdevelopment\b", " developer ", job.title, flags=re.I), query.role, job.description):
+                kept.setdefault(job.url or job.title, job)
+        return list(kept.values())
 
     def _get(self, url: str, ctx: FetchContext) -> str:
         if "?" in url or "," in url or "%" in url or "/api/" in url:
@@ -153,7 +160,7 @@ class InternshalaSource(JobSource):
                 location=location or "India",
                 description=strip_html(description),
                 job_type="Internship" if internship else (label_type or "Full-time"),
-                experience="Fresher" if internship else (experience_from_text(card["experience"]) or card["experience"] or None),
+                experience="Fresher" if internship or "no experience" in (card["experience"] or "").lower() else card["experience"] or None,
                 source=self.name,
                 source_names=[self.name],
                 external_id=card["id"],
